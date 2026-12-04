@@ -1,0 +1,19 @@
+# OKLCH color ramp
+
+Build color ramps in OKLCH and check their contrast: https://ahaczewski.github.io/oklch-color-ramp/
+
+- Equal lightness steps, or a curve you drag, through any number of middle colors
+- Hue shift along the ramp, and a brand color mixed into it
+- Relative lightness, WCAG and APCA contrast against backgrounds, neighbors and any other color
+
+Your current ramp and saved ramps stay in your browser's local storage. Use "Copy ramp" and "Paste ramp" to move or share one.
+
+## Development
+
+```sh
+npm install
+npm run dev
+npm test
+```
+
+Every push to `main` is tested and published to GitHub Pages.

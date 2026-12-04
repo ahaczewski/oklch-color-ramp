@@ -1,0 +1,86 @@
+/* Surround is pure neutral on purpose: any tint would bias how the ramp reads. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f4f4, #1b1b1b);
+  --ink: light-dark(#161616, #ededed);
+  --line: light-dark(#8a8a8a, #767676);
+  --bad: light-dark(#b3261e, #ff8a80);
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  scroll-padding-bottom: 124px; /* the comparison bar */
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow-x: clip; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+output { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+input, select, button { font: inherit; color: inherit; accent-color: var(--ink); }
+input:not([type=range]), select { height: 44px; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
+input[type=color] { width: 56px; padding: 4px; flex: none; }
+input[type=text] { width: 9em; padding: 0 10px; font-family: var(--mono); }
+input[type=range] { flex: 1; height: 44px; margin: 0; }
+input[aria-invalid=true] { border: 2px solid var(--bad); }
+select { padding: 0 10px; }
+select option { background: var(--bg); }
+header button, .settings button, .saved button { height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; cursor: pointer; }
+
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px max(4vw, 16px) 20px; }
+header input[type=text] { flex: 1; }
+h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
+.field { flex: 0 0 156px; }
+.field.removable { flex-basis: 250px; }
+.field.wide { flex: 1 1 200px; max-width: 340px; }
+.field label { display: block; }
+.pair { display: flex; gap: 8px; }
+.pair output { align-self: center; text-align: right; }
+.list { display: contents; }
+
+.panel { padding: 28px max(4vw, 16px) 40px; }
+.panel, .ground { cursor: copy; }
+.panel h2 { font-size: 16px; font-weight: 500; margin: 0 0 12px; }
+.ground { background: none; border: 0; padding: 0; text-align: left; }
+.ground:focus-visible { outline-color: currentColor; }
+.ramp { display: grid; row-gap: 16px; }
+.swatch { height: 160px; border: 0; padding: 0; border-radius: 0; cursor: copy; }
+.swatch:hover, .swatch:focus-visible, .slot:enabled:hover, .slot:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px #000; position: relative; z-index: 1; }
+
+#tip { position: absolute; z-index: 3; width: max-content; max-width: calc(100vw - 16px); pointer-events: none; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; font-size: 14px; }
+#tip b { font: 600 16px var(--mono); }
+#tip table { border-spacing: 0; margin-top: 4px; }
+#tip th { font-weight: 400; text-align: left; }
+#tip td, #tip [scope=col] { text-align: right; padding-left: 16px; font-variant-numeric: tabular-nums; }
+#tip i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid var(--line); vertical-align: -1px; }
+
+.settings { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; padding: 24px max(4vw, 16px); }
+.fields { flex: 1 1 300px; max-width: 520px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; }
+.fields .field { display: contents; }
+.fields .removable .pair { flex-wrap: wrap; }
+.fields .removable input[type=text] { flex: 1 1 100px; max-width: 9em; }
+.fields .add { grid-column: 2; justify-self: start; }
+
+figure { margin: 0; width: 220px; flex: none; }
+figcaption { display: flex; justify-content: space-between; align-items: center; height: 44px; }
+figure svg { display: block; width: 220px; height: 220px; overflow: visible; }
+figure svg * { vector-effect: non-scaling-stroke; }
+.frame, .line, .arm { fill: none; stroke: var(--line); }
+.line { stroke: var(--ink); stroke-width: 2; }
+.arm { stroke-dasharray: 3 3; }
+.dot { stroke: var(--ink); }
+.map { shape-rendering: crispEdges; }
+/* White with a dark edge shows on every color of the map. */
+.hue .curve { --ink: #fff; --line: #fff; filter: drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000); }
+.handle { fill: var(--ink); stroke: transparent; stroke-width: 24; cursor: grab; touch-action: none; }
+.handle:focus-visible { outline: none; stroke: var(--line); stroke-width: 5; }
+
+.saved { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 0 max(4vw, 16px) 24px; }
+.saved .paste { width: 17em; }
+.saved ul { display: contents; list-style: none; }
+.saved li { display: flex; }
+.saved .load { width: 120px; border-radius: 4px 0 0 4px; }
+.saved .drop { border-left: 0; border-radius: 0 4px 4px 0; }
+
+.compare { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr 132px; padding: 8px; background: var(--bg); border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.compare p { margin: 0; padding: 8px 4px 0 12px; }
+.slot { display: flex; min-height: 96px; padding: 8px; border: 0; border-radius: 0; background: none; font-family: var(--mono); cursor: copy; }
+.slot:disabled { cursor: default; }
+.result span { display: flex; justify-content: space-between; }
+.result b { font-weight: 600; }

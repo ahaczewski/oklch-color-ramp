@@ -1,0 +1,146 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+let copied = '';
+Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { copied = text; } } });
+Element.prototype.scrollIntoView = () => {};
+
+/** Opens the page like a new visit: only browser storage carries over. */
+const open = async () => {
+  cleanup();
+  vi.resetModules();
+  const { App } = await import('./App');
+  render(<App />);
+};
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const click = (name: string | RegExp) => act(async () => { fireEvent.click(button(name)); });
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const copy = async (what: 'colors' | 'ramp') => { await click(`Copy ${what}`); return copied; };
+const paste = async (what: 'colors' | 'ramp', text: string) => {
+  if (!screen.queryByLabelText(`Paste ${what} here`)) await click(`Paste ${what}`);
+  fireEvent.paste(screen.getByLabelText(`Paste ${what} here`), { clipboardData: { getData: () => text } });
+};
+const compared = () => within(screen.getByLabelText('Comparison')).getAllByRole('button').map(slot => slot.textContent);
+
+beforeEach(async () => { copied = ''; localStorage.clear(); await open(); });
+afterEach(cleanup);
+
+// Copied from the first version of this tool, which stored numbers as text.
+const oldRamp = {
+  start: '#12351f', end: '#c9efcf', count: '8', mode: 'linear', bgMode: 'ends', bg: '#ffffff', bg2: '#121212', mix: '#0588fe', mixAmount: '0',
+  points: [0.42, 0, 0.58, 1], hue: [0, 0.7425454545454546, 0.33, 0.5, 0.67, 0.5, 1, 0.19418181818181812], middles: [], moreBgs: [], pasted: null,
+};
+
+test('ramps copied from the first version give the same colors', async () => {
+  await paste('ramp', JSON.stringify(oldRamp));
+  expect(await copy('colors')).toBe('#003436,#114841,#2b5b4d,#446f5b,#5c8269,#779678,#92aa86,#aebe96,#ced1a6,#f0e4b8');
+  const { hue, ...older } = oldRamp;
+  await paste('ramp', JSON.stringify({ ...older, start: '#222222', end: '#ffffff', mix: '#ff6600', mixAmount: '6' }));
+  expect(await copy('colors')).toBe('#27201d,#3d3532,#524a47,#6a615e,#827975,#9b928e,#b5aca8,#d0c6c2,#ebe1dd,#ffffff');
+});
+
+test('a copied ramp restores every setting', async () => {
+  type('Start color', '#123');
+  await click('Add middle color');
+  fireEvent.change(screen.getByLabelText('Background'), { target: { value: 'custom' } });
+  await click('Add background');
+  const ramp = await copy('ramp'), colors = await copy('colors');
+  localStorage.clear();
+  await open();
+  expect(await copy('ramp')).not.toBe(ramp);
+  await paste('ramp', ramp);
+  expect([await copy('ramp'), await copy('colors')]).toEqual([ramp, colors]);
+});
+
+test('pasted colors show exactly until a setting reshapes the ramp', async () => {
+  const list = '#111111,#7a3a7a,#0588fe,#eeeeee';
+  await paste('colors', list);
+  expect(await copy('colors')).toBe(list);
+  type('Mix amount', '10');
+  type('Mix amount', '0');
+  expect(await copy('colors')).toBe(list);
+  type('Colors in between', '3');
+  expect((await copy('colors')).split(',')).toHaveLength(5);
+});
+
+test('text that is not a valid ramp changes nothing', async () => {
+  const before = await copy('ramp');
+  const bad = ['', 'x', 'null', '5', '[]', '{}', ...[
+    { start: 'red' }, { bg: '"><img src=x>' }, { mix: 'url(//x)' }, { middles: null }, { middles: Array(101).fill('#ffffff') }, { moreBgs: ['#FFF'] },
+    { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { mode: 'x' }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { pasted: ['#ffffff'] },
+  ].map(change => JSON.stringify({ ...oldRamp, ...change }))];
+  for (const text of bad) {
+    await paste('ramp', text);
+    expect(screen.getByText('Paste the text you got from Copy ramp.')).toBeTruthy();
+  }
+  await paste('colors', '#fff,#000');
+  expect(screen.getByText(/Paste 3 to 26/)).toBeTruthy();
+  expect(await copy('ramp')).toBe(before);
+});
+
+test('compared colors follow the ramp and stay when their source is gone', async () => {
+  expect(screen.queryByLabelText('Comparison')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Background'), { target: { value: 'custom' } });
+  await click('Add background');
+  await click('Add background');
+  type('Background 3', '#330000');
+  type('Background 4', '#003300');
+  await click(/#330000/);
+  expect(compared()).toEqual(['#330000', '']);
+  expect(copied).toBe('#330000');
+  await click('On background color #003300');
+  type('Background 3', '#440000');
+  expect(compared()).toEqual(['#440000', '#003300']);
+  await click('Remove background 3');
+  type('Background 3', '#005500');
+  expect(compared()).toEqual(['#440000', '#005500']);
+});
+
+test('the current ramp and saved ramps survive a reload', async () => {
+  expect(screen.getByText('No saved ramps yet.')).toBeTruthy();
+  type('Start color', '#112233');
+  await click('Save ramp');
+  type('Start color', '#445566');
+  await click('Save ramp');
+  await open();
+  expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#445566');
+  await click('Load #112233 to #f6f2a6');
+  expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#112233');
+  await click('Delete #112233 to #f6f2a6');
+  await click('Confirm deleting #112233 to #f6f2a6');
+  await open();
+  expect(screen.getAllByRole('button', { name: /^Load/ }).map(load => load.title)).toEqual(['Load #445566 to #f6f2a6']);
+});
+
+test('saving keeps ramps that another tab saved', async () => {
+  await click('Save ramp');
+  const first = localStorage.getItem('oklch-color-ramp-saved')!;
+  const other = JSON.parse(first);
+  other.state.ramps.push({ ...other.state.ramps[0], id: 'other tab' });
+  localStorage.setItem('oklch-color-ramp-saved', JSON.stringify(other));
+  await click('Save ramp');
+  await open();
+  expect(screen.getAllByRole('button', { name: /^Load/ })).toHaveLength(3);
+});
+
+test('damaged storage does not break the page', async () => {
+  for (const damaged of ['{', '{"state":{"settings":{"start":5},"ramps":[null,{"id":1}]},"version":0}']) {
+    localStorage.setItem('oklch-color-ramp', damaged);
+    localStorage.setItem('oklch-color-ramp-saved', damaged);
+    await open();
+    expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#0a3d2e');
+  }
+});
+
+test('everything but saving works when storage is full', async () => {
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+  try {
+    await click('On start color #0a3d2e');
+    expect(copied).toBe('#0a3d2e');
+    expect(compared()).toEqual(['#0a3d2e', '']);
+    await click('Save ramp');
+    expect(screen.getByText(/did not store this ramp/)).toBeTruthy();
+  } finally {
+    full.mockRestore();
+  }
+});
