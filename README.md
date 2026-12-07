@@ -2,6 +2,7 @@
 
 Build color ramps in OKLCH and check their contrast: https://ahaczewski.github.io/oklch-color-ramp/
 
+- Colors picked in OKLCH by lightness, chroma and hue, inside or outside sRGB. Colors outside sRGB show as they are on screens that can, or as their sRGB fallback with "Show fallback colors"
 - Lightness steps along a curve you drag (equal steps by default), through any number of middle colors
 - Hue shift along the ramp, and a brand color mixed into it
 - Relative lightness, WCAG and APCA contrast against backgrounds, neighbors and any other color

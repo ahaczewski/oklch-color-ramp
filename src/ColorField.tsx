@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { parseColor } from './color';
+import { Picker } from './Picker';
 
 type ColorFieldProps = { label: string; value: string; onChange: (color: string) => void; children?: ReactNode };
 
-/** A color picker with a hex text field. Children go next to them. */
+/** An OKLCH picker with a text field for hex or oklch. Children go next to them. */
 export function ColorField({ label, value, onChange, children }: ColorFieldProps) {
   const id = useId();
   // What is being typed, which may not be a color yet.
@@ -18,7 +19,7 @@ export function ColorField({ label, value, onChange, children }: ColorFieldProps
     <div className={children ? 'field removable' : 'field'}>
       <label htmlFor={id}>{label}</label>
       <div className="pair">
-        <input type="color" value={value} onChange={e => onChange(e.target.value)} aria-label={`Pick ${label.toLowerCase()}`} />
+        <Picker label={label} value={value} onChange={onChange} />
         <input type="text" id={id} value={draft ?? value} spellCheck={false} autoComplete="off"
           aria-invalid={draft !== null && !parseColor(draft)}
           onChange={e => type(e.target.value)}
