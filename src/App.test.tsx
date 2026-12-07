@@ -87,6 +87,7 @@ test('text that is not a valid ramp changes nothing', async () => {
   const bad = ['', 'x', 'null', '5', '[]', '{}', ...[
     { start: 'red' }, { bg: '"><img src=x>' }, { mix: 'url(//x)' }, { middles: null }, { middles: Array(101).fill('#ffffff') }, { moreBgs: ['#FFF'] },
     { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { chroma: [0, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 2] }, { chroma: null }, { pasted: ['#ffffff'] },
+    { start: 'oklch(0.3 0.1 250)' }, { start: 'oklch(1.200 0.000 0.0)' }, { pasted: Array(10).fill('#000000').with(3, 'oklch(0.500 0.000 0.0)') },
   ].map(change => JSON.stringify({ ...oldRamp, ...change }))];
   for (const text of bad) {
     await paste('ramp', text);
@@ -95,6 +96,21 @@ test('text that is not a valid ramp changes nothing', async () => {
   await paste('colors', '#fff,#000');
   expect(screen.getByText(/Paste 3 to 26/)).toBeTruthy();
   expect(await copy('ramp')).toBe(before);
+});
+
+test('a start color typed as oklch shapes the ramp', async () => {
+  const before = await copy('colors');
+  type('Start color', 'oklch(0.3 0.1 250)');
+  expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
+  expect(await copy('colors')).not.toBe(before);
+  type('Start color', 'oklch(0.3 0.5 250)');
+  expect(screen.getByLabelText('Start color').getAttribute('aria-invalid')).toBe('true');
+  expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
+});
+
+test('a pasted ramp may start with an oklch color', async () => {
+  await paste('ramp', JSON.stringify({ ...oldRamp, start: 'oklch(0.300 0.100 250.0)' }));
+  expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
 });
 
 test('compared colors follow the ramp and stay when their source is gone', async () => {

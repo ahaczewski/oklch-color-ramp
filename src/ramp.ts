@@ -1,4 +1,4 @@
-import { bezier, checkGamut, findMiddles, parseHex, rampPath, shift, tint } from './color';
+import { bezier, checkGamut, findMiddles, parseColor, parseHex, rampPath, shift, tint } from './color';
 
 /** Everything that defines a ramp. Also the format of copied and saved ramps, so renaming a field breaks those. */
 export type Settings = {
@@ -68,6 +68,7 @@ export const backgroundsOf = (s: Settings, colors: string[]) =>
   s.bgMode === 'custom' ? [s.bg, s.bg2, ...s.moreBgs] : [colors[0], colors[colors.length - 1]];
 
 const isHex = (v: unknown) => typeof v === 'string' && parseHex(v) === v;
+const isColor = (v: unknown) => typeof v === 'string' && parseColor(v) === v;
 const isUnit = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1;
 const isList = (v: unknown, test: (item: unknown) => boolean, min: number, max: number) =>
   Array.isArray(v) && v.length >= min && v.length <= max && v.every(test);
@@ -81,8 +82,8 @@ export const readSettings = (value: unknown): Settings | undefined => {
   const r = { moreBgs, hue, chroma, mix, mixAmount: 0, pasted, ...value } as Settings;
   // The first version of this tool copied numbers as text.
   const count = Number(r.count), mixAmount = Number(r.mixAmount);
-  const valid = [r.start, r.end, r.mix, r.bg, r.bg2].every(isHex)
-    && isList(r.middles, isHex, 0, 100) && isList(r.moreBgs, isHex, 0, 100)
+  const valid = [r.start, r.end, r.mix, r.bg, r.bg2].every(isColor)
+    && isList(r.middles, isColor, 0, 100) && isList(r.moreBgs, isColor, 0, 100)
     && isWhole(count, 1, 24) && isWhole(mixAmount, 0, 100)
     && isList(r.points, isUnit, 4, 4) && [r.hue, r.chroma].every(curve => isList(curve, isUnit, 8, 8) && curve[0] === 0 && curve[6] === 1)
     && ['ends', 'custom'].includes(r.bgMode)
