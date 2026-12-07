@@ -1,21 +1,22 @@
 import { flushSync } from 'react-dom';
 import { ColorField, ColorList } from './ColorField';
 import { Curve } from './Curve';
-import { baseOf, easeOf, finish, noShift, type Settings } from './ramp';
+import { baseOf, chromaAt, easeOf, finish, hueAt, noShift, type Settings } from './ramp';
 import { useRamp } from './store';
 
-const stepHandles = [{ point: 1, label: 'Curve handle 1' }, { point: 2, label: 'Curve handle 2' }];
-const hueHandles = [
-  { point: 0, label: 'Hue shift at start', vertical: true },
-  { point: 1, label: 'Hue curve handle 1' },
-  { point: 2, label: 'Hue curve handle 2' },
-  { point: 3, label: 'Hue shift at end', vertical: true },
+const lightnessHandles = [{ point: 1, label: 'Lightness curve handle 1' }, { point: 2, label: 'Lightness curve handle 2' }];
+const handlesFor = (name: string) => [
+  { point: 0, label: `${name} at start`, vertical: true },
+  { point: 1, label: `${name} curve handle 1` },
+  { point: 2, label: `${name} curve handle 2` },
+  { point: 3, label: `${name} at end`, vertical: true },
 ];
+const hueHandles = handlesFor('Hue shift'), chromaHandles = handlesFor('Chroma');
 
 export function SettingsSection({ settings, colors }: { settings: Settings; colors: string[] }) {
   const { update, removeBackground } = useRamp.getState();
-  const { mode, points, hue, bgMode, bg, bg2, moreBgs } = settings;
-  const ease = easeOf(settings), last = colors.length - 1;
+  const { mode, points, hue, chroma, bgMode, bg, bg2, moreBgs } = settings;
+  const ease = easeOf(settings), last = colors.length - 1, hueOf = hueAt(settings), chromaOf = chromaAt(settings);
   return (
     <section className="settings" aria-label="Steps and backgrounds">
       <div className="fields">
@@ -43,9 +44,9 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
         </>}
       </div>
       <figure>
-        <figcaption>Step curve</figcaption>
-        <Curve label="Step curve" className="steps" values={[0, 0, ...points, 1, 1]} straight={mode === 'linear'}
-          handles={mode === 'linear' ? [] : stepHandles} describe={y => `y ${y.toFixed(2)}`}
+        <figcaption>Lightness curve</figcaption>
+        <Curve label="Lightness curve" className="steps" values={[0, 0, ...points, 1, 1]} straight={mode === 'linear'}
+          handles={mode === 'linear' ? [] : lightnessHandles} describe={y => `y ${y.toFixed(2)}`}
           onChange={values => update({ points: values.slice(2, 6) })}
           back={<rect className="frame" width="100" height="100" />}
           dots={colors.map((color, i) => <circle className="dot" key={i} r="2.5" cx={(i / last) * 100} cy={100 - ease(i / last) * 100} fill={color} />)} />
@@ -54,7 +55,15 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
         <figcaption>Hue shift <button aria-label="Reset hue shift" onClick={() => update({ hue: noShift })}>Reset</button></figcaption>
         <Curve label="Hue shift from start to end" className="hue" values={hue}
           handles={hueHandles} describe={y => `${Math.round((y - 0.5) * 180)} degrees`}
-          onChange={values => update({ hue: values })} back={<HueMap settings={settings} />} />
+          onChange={values => update({ hue: values })}
+          back={<ColorMap settings={settings} cell={(color, x, row) => finish(color, 90 - row * 180, chromaOf(x), settings)} />} />
+      </figure>
+      <figure>
+        <figcaption>Chroma <button aria-label="Reset chroma" onClick={() => update({ chroma: noShift })}>Reset</button></figcaption>
+        <Curve label="Chroma from start to end" className="chroma" values={chroma}
+          handles={chromaHandles} describe={y => `chroma times ${(y * 2).toFixed(2)}`}
+          onChange={values => update({ chroma: values })}
+          back={<ColorMap settings={settings} cell={(color, x, row) => finish(color, hueOf(x), 2 - row * 2, settings)} />} />
       </figure>
     </section>
   );
@@ -62,15 +71,21 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
 
 const rows = 19;
 
-/** Each column is one color of the ramp, shown at every hue shift the curve could give it. */
-function HueMap({ settings }: { settings: Settings }) {
+type ColorMapProps = {
+  settings: Settings;
+  /** The color of one cell: a color of baseOf, its place x on the curve, and the row's place from top (0) to bottom (1). */
+  cell: (color: string, x: number, row: number) => string;
+};
+
+/** Each column is one color of the ramp, shown at every height the curve could give it. */
+function ColorMap({ settings, cell }: ColorMapProps) {
   return (
     <g className="map">
       {baseOf(settings).map((color, i, all) => {
         const at = (column: number) => Math.min(100, Math.max(0, (column / (all.length - 1)) * 100));
         return Array.from({ length: rows }, (_, row) => (
           <rect key={`${i} ${row}`} x={at(i - 0.5)} y={(row / rows) * 100} width={at(i + 0.5) - at(i - 0.5)} height={100 / rows}
-            fill={finish(color, 90 - ((row + 0.5) / rows) * 180, settings)} />
+            fill={cell(color, i / (all.length - 1), (row + 0.5) / rows)} />
         ));
       })}
     </g>

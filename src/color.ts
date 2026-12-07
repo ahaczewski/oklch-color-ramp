@@ -161,9 +161,9 @@ export const tint = (color: string, mix: string, amount: number) => {
   return lchToHex(from.L, Math.hypot(a, b), Math.atan2(b, a));
 };
 
-/** Turns the hue and keeps the lightness. */
-export const shiftHue = (color: string, degrees: number) => {
-  if (!degrees) return color;
+/** Turns the hue by degrees and multiplies the chroma. Lightness stays. */
+export const shift = (color: string, degrees: number, chroma = 1) => {
+  if (!degrees && chroma === 1) return color;
   const { L, C, h } = toLch(color);
-  return lchToHex(L, C, h + (degrees * Math.PI) / 180);
+  return lchToHex(L, C * chroma, h + (degrees * Math.PI) / 180);
 };

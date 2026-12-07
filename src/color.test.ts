@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { apca, bezier, contrast, lchToHex, makeRamp, shiftHue, tint, toLch } from './color';
+import { apca, bezier, contrast, lchToHex, makeRamp, shift, tint, toLch } from './color';
 
 const lightness = (color: string) => toLch(color).L;
 
@@ -26,15 +26,21 @@ test('a ramp keeps its ends and moves in equal lightness steps', () => {
   ramp.map(lightness).forEach((L, i, all) => expect(Math.abs(L - all[0] - ((all[9] - all[0]) * i) / 9)).toBeLessThan(0.003));
 });
 
-test('mix and hue shift change the color but not its lightness', () => {
+test('mix, hue shift and chroma change the color but not its lightness', () => {
   expect(tint('#123456', '#ff0000', 0)).toBe('#123456');
-  expect(shiftHue('#123456', 0)).toBe('#123456');
+  expect(shift('#123456', 0, 1)).toBe('#123456');
   for (const color of ['#013264', '#0588fe', '#90c1fe']) {
-    for (const changed of [tint(color, '#ff6600', 0.1), shiftHue(color, 40)]) {
+    for (const changed of [tint(color, '#ff6600', 0.1), shift(color, 40), shift(color, 0, 0.5)]) {
       expect(changed).not.toBe(color);
       expect(Math.abs(lightness(changed) - lightness(color))).toBeLessThan(0.003);
     }
   }
+});
+
+test('chroma at zero gives a grey of the same lightness', () => {
+  const grey = toLch(shift('#0588fe', 0, 0));
+  expect(grey.C).toBeLessThan(1e-4);
+  expect(grey.L).toBeCloseTo(toLch('#0588fe').L, 2);
 });
 
 test('bezier runs from its first to its last height', () => {

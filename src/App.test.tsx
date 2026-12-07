@@ -44,6 +44,7 @@ test('a copied ramp restores every setting', async () => {
   await click('Add middle color');
   fireEvent.change(screen.getByLabelText('Background'), { target: { value: 'custom' } });
   await click('Add background');
+  fireEvent.keyDown(screen.getByRole('slider', { name: /Chroma at end/ }), { key: 'ArrowUp' });
   const ramp = await copy('ramp'), colors = await copy('colors');
   localStorage.clear();
   await open();
@@ -67,7 +68,7 @@ test('text that is not a valid ramp changes nothing', async () => {
   const before = await copy('ramp');
   const bad = ['', 'x', 'null', '5', '[]', '{}', ...[
     { start: 'red' }, { bg: '"><img src=x>' }, { mix: 'url(//x)' }, { middles: null }, { middles: Array(101).fill('#ffffff') }, { moreBgs: ['#FFF'] },
-    { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { mode: 'x' }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { pasted: ['#ffffff'] },
+    { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { mode: 'x' }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { chroma: [0, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 2] }, { chroma: null }, { pasted: ['#ffffff'] },
   ].map(change => JSON.stringify({ ...oldRamp, ...change }))];
   for (const text of bad) {
     await paste('ramp', text);

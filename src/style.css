@@ -67,7 +67,7 @@ figure svg * { vector-effect: non-scaling-stroke; }
 .dot { stroke: var(--ink); }
 .map { shape-rendering: crispEdges; }
 /* White with a dark edge shows on every color of the map. */
-.hue .curve { --ink: #fff; --line: #fff; filter: drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000); }
+.hue .curve, .chroma .curve { --ink: #fff; --line: #fff; filter: drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000); }
 .handle { fill: var(--ink); stroke: transparent; stroke-width: 24; cursor: grab; touch-action: none; }
 .handle:focus-visible { outline: none; stroke: var(--line); stroke-width: 5; }
 
