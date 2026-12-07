@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
-import { backgroundsOf, defaults, rampOf, readSettings, type Settings } from './ramp';
+import { backgroundsOf, colorsOf, defaults, readSettings, type Settings, type Shown } from './ramp';
 
 /** Where a compared color came from. */
 export type Source = { type: 'step' | 'background'; i: number } | { type: 'end' };
-type Pick = { color: string; source?: Source };
+type Pick = { color: Shown; source?: Source };
 
 const colorAt = (source: Source, settings: Settings) => {
-  const colors = rampOf(settings);
+  const colors = colorsOf(settings);
   if (source.type === 'background') return backgroundsOf(settings, colors)[source.i];
   // The end color moves when the count changes, so only a pick of the end itself may land on it.
   return source.type === 'end' ? colors[colors.length - 1] : colors.slice(0, -1)[source.i];
@@ -39,7 +39,7 @@ type RampStore = {
   /** Removes one of the added backgrounds, by its index in moreBgs. */
   removeBackground: (index: number) => void;
   /** Adds a color to the comparison, replacing the left and the right one in turn. Returns the color. */
-  pick: (source: Source) => string;
+  pick: (source: Source) => Shown;
 };
 
 export const useRamp = create<RampStore>()(persist(immer((set, get) => ({

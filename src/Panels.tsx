@@ -1,19 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { compare, textOn } from './color';
-import { backgroundsOf, type Settings } from './ramp';
+import { backgroundsOf, type Settings, type Shown } from './ramp';
 import { useRamp, type Source } from './store';
 
 type Hovered = { swatch: HTMLElement; i: number; background: string; settings: Settings };
 type PanelsProps = {
   settings: Settings;
-  colors: string[];
+  colors: Shown[];
   /** For each color, whether to mark it as outside sRGB. */
   outside: boolean[];
   copyColor: (color: string) => void;
 };
 
 /** The ramp on each background. */
-export function Panels({ settings, colors, outside, copyColor }: PanelsProps) {
+export function Panels({ settings, colors: all, outside, copyColor }: PanelsProps) {
+  const colors = all.map(c => c.hex);
   const pick = useRamp(state => state.pick);
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const hide = () => setHovered(null);
@@ -27,11 +28,11 @@ export function Panels({ settings, colors, outside, copyColor }: PanelsProps) {
   // The ends are already visible as backgrounds unless custom ones replace them.
   const first = custom ? 0 : 1, shown = custom ? colors : colors.slice(1, -1);
   const columns = shown.length > 12 ? Math.ceil(shown.length / 2) : shown.length;
-  const choose = (source: Source) => copyColor(pick(source));
+  const choose = (source: Source) => copyColor(pick(source).hex);
 
   return (
     <main>
-      {backgroundsOf(settings, colors).map((background, p) => (
+      {backgroundsOf(settings, all).map(({ hex: background }, p) => (
         <section className="panel" key={p} style={{ background }} onClick={() => choose({ type: 'background', i: p })}>
           <h2>
             <button className="ground" style={{ color: textOn(background) }}>

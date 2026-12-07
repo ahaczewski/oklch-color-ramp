@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import { ColorField, ColorList } from './ColorField';
 import { Curve } from './Curve';
+import { lchToHex, type Lch } from './color';
 import { baseOf, chromaAt, easeOf, finish, hueAt, linear, noShift, type Settings } from './ramp';
 import { useRamp } from './store';
 
@@ -56,14 +57,14 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
         <Curve label="Hue shift from start to end" className="hue" values={hue}
           handles={hueHandles} describe={y => `${Math.round((y - 0.5) * 180)} degrees`}
           onChange={values => update({ hue: values })}
-          back={<ColorMap settings={settings} cell={(color, x, row) => finish(color, 90 - row * 180, chromaOf(x), settings)} />} />
+          back={<ColorMap settings={settings} cell={(color, x, row) => lchToHex(finish(color, 90 - row * 180, chromaOf(x), settings))} />} />
       </figure>
       <figure>
         <figcaption>Chroma <button aria-label="Reset chroma" onClick={() => update({ chroma: noShift })}>Reset</button></figcaption>
         <Curve label="Chroma from start to end" className="chroma" values={chroma}
           handles={chromaHandles} describe={y => `chroma times ${(y * 2).toFixed(2)}`}
           onChange={values => update({ chroma: values })}
-          back={<ColorMap settings={settings} cell={(color, x, row) => finish(color, hueOf(x), 2 - row * 2, settings)} />} />
+          back={<ColorMap settings={settings} cell={(color, x, row) => lchToHex(finish(color, hueOf(x), 2 - row * 2, settings))} />} />
       </figure>
     </section>
   );
@@ -74,7 +75,7 @@ const rows = 19;
 type ColorMapProps = {
   settings: Settings;
   /** The color of one cell: a color of baseOf, its place x on the curve, and the row's place from top (0) to bottom (1). */
-  cell: (color: string, x: number, row: number) => string;
+  cell: (color: Lch, x: number, row: number) => string;
 };
 
 /** Each column is one color of the ramp, shown at every height the curve could give it. */

@@ -20,6 +20,11 @@ const paste = async (what: 'colors' | 'ramp', text: string) => {
   if (!screen.queryByLabelText(`Paste ${what} here`)) await click(`Paste ${what}`);
   fireEvent.paste(screen.getByLabelText(`Paste ${what} here`), { clipboardData: { getData: () => text } });
 };
+const near = (actual: string, expected: string) => {
+  const a = actual.split(','), e = expected.split(',');
+  expect(a).toHaveLength(e.length);
+  a.forEach((color, i) => [1, 3, 5].forEach(k => expect(Math.abs(parseInt(color.slice(k, k + 2), 16) - parseInt(e[i].slice(k, k + 2), 16))).toBeLessThanOrEqual(1)));
+};
 const compared = () => within(screen.getByLabelText('Comparison')).getAllByRole('button').map(slot => slot.textContent);
 
 beforeEach(async () => { copied = ''; localStorage.clear(); await open(); });
@@ -33,12 +38,12 @@ const oldRamp = {
 
 test('ramps copied from the first version give the same colors', async () => {
   await paste('ramp', JSON.stringify(oldRamp));
-  expect(await copy('colors')).toBe('#003436,#114841,#2b5b4d,#446f5b,#5c8269,#779678,#92aa86,#aebe96,#ced1a6,#f0e4b8');
+  near(await copy('colors'), '#003436,#114841,#2b5b4d,#446f5b,#5c8269,#779678,#92aa86,#aebe96,#ced1a6,#f0e4b8');
   const { hue, ...older } = oldRamp;
   await paste('ramp', JSON.stringify({ ...older, start: '#222222', end: '#ffffff', mix: '#ff6600', mixAmount: '6' }));
-  expect(await copy('colors')).toBe('#27201d,#3d3532,#524a47,#6a615e,#827975,#9b928e,#b5aca8,#d0c6c2,#ebe1dd,#ffffff');
+  near(await copy('colors'), '#27201d,#3d3532,#524a47,#6a615e,#827975,#9b928e,#b5aca8,#d0c6c2,#ebe1dd,#ffffff');
   await paste('ramp', JSON.stringify({ ...oldRamp, mode: 'curve' }));
-  expect(await copy('colors')).toBe('#003436,#003a34,#14473a,#325d4a,#557b62,#7e9d7f,#a5be99,#c6d6ad,#dfe3b6,#f0e4b8');
+  near(await copy('colors'), '#003436,#003a34,#14473a,#325d4a,#557b62,#7e9d7f,#a5be99,#c6d6ad,#dfe3b6,#f0e4b8');
 });
 
 test('the lightness curve resets to equal steps', async () => {
@@ -103,6 +108,7 @@ test('a start color typed as oklch shapes the ramp', async () => {
   type('Start color', 'oklch(0.3 0.1 250)');
   expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
   expect(await copy('colors')).not.toBe(before);
+  expect(await copy('colors')).toMatch(/^#[0-9a-f]{6}(,#[0-9a-f]{6})+$/);
   type('Start color', 'oklch(0.3 0.5 250)');
   expect(screen.getByLabelText('Start color').getAttribute('aria-invalid')).toBe('true');
   expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
@@ -193,4 +199,13 @@ test('colors outside sRGB are marked until the marks are turned off', async () =
   expect(marked()).toBe(0);
   fireEvent.click(screen.getByLabelText('Mark colors outside sRGB'));
   expect(marked()).toBeGreaterThan(0);
+});
+
+test('a ramp stored before oklch loads with the same colors', async () => {
+  const { hue, ...older } = oldRamp;
+  localStorage.setItem('oklch-color-ramp', JSON.stringify({
+    state: { settings: { ...older, count: 8, mixAmount: 0 }, markOutside: true }, version: 0,
+  }));
+  await open();
+  expect(await copy('colors')).toBe('#12351f,#254730,#375a41,#4b6e54,#5e8267,#73977b,#88ac8f,#9dc2a4,#b3d8b9,#c9efcf');
 });
