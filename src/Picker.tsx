@@ -104,8 +104,10 @@ export function Picker({ label, value, onChange }: { label: string; value: strin
       // Emptied only after it hides, or the focus inside is lost instead of going back to the button.
       onToggle={event => setOpen(event.newState === 'open')}>
       {open && <>
-        <p className="preview" style={{ background: color, color: textOn(shown.hex) }}>{nameOf(shown, showFallback)}</p>
-        <p className="outside-note" aria-live="polite">{shown.outside && 'Outside sRGB, so shown with less chroma'}</p>
+        <div className="preview" style={{ background: color, color: textOn(shown.hex) }}>
+          {nameOf(shown, showFallback)}
+          <p className="outside-note" aria-live="polite">{shown.outside && 'Outside sRGB, so shown with less chroma'}</p>
+        </div>
         {(['L', 'C', 'H'] as const).map(ch => <Strip key={ch} ch={ch} lch={lch} onChange={v => set(withValue(lch, ch, v))} />)}
       </>}
     </div>
