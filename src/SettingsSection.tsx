@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom';
 import { ColorField, ColorList } from './ColorField';
 import { Curve } from './Curve';
 import { lchToHex, type Lch } from './color';
-import { baseOf, chromaAt, easeOf, finish, hueAt, linear, noShift, type Settings } from './ramp';
+import { baseOf, chromaAt, easeOf, finish, hueAt, linear, noShift, paint, type Settings, type Shown } from './ramp';
 import { useRamp } from './store';
 
 const lightnessHandles = [{ point: 1, label: 'Lightness curve handle 1' }, { point: 2, label: 'Lightness curve handle 2' }];
@@ -14,9 +14,10 @@ const handlesFor = (name: string) => [
 ];
 const hueHandles = handlesFor('Hue shift'), chromaHandles = handlesFor('Chroma');
 
-export function SettingsSection({ settings, colors }: { settings: Settings; colors: string[] }) {
-  const { update, removeBackground, setMarkOutside } = useRamp.getState();
+export function SettingsSection({ settings, colors }: { settings: Settings; colors: Shown[] }) {
+  const { update, removeBackground, setMarkOutside, setShowFallback } = useRamp.getState();
   const markOutside = useRamp(state => state.markOutside);
+  const showFallback = useRamp(state => state.showFallback);
   const { points, hue, chroma, bgMode, bg, bg2, moreBgs } = settings;
   const ease = easeOf(settings), last = colors.length - 1, hueOf = hueAt(settings), chromaOf = chromaAt(settings);
   return (
@@ -35,6 +36,10 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
           <input type="checkbox" checked={markOutside} onChange={e => setMarkOutside(e.target.checked)} />
           Mark colors outside sRGB
         </label>
+        <label className="check">
+          <input type="checkbox" checked={showFallback} onChange={e => setShowFallback(e.target.checked)} />
+          Show fallback colors
+        </label>
         {bgMode === 'custom' && <>
           <ColorField label="Background 1" value={bg} onChange={color => update({ bg: color })} />
           <ColorField label="Background 2" value={bg2} onChange={color => update({ bg2: color })} />
@@ -50,7 +55,7 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
           handles={lightnessHandles} describe={y => `y ${y.toFixed(2)}`}
           onChange={values => update({ points: values.slice(2, 6) })}
           back={<rect className="frame" width="100" height="100" />}
-          dots={colors.map((color, i) => <circle className="dot" key={i} r="2.5" cx={(i / last) * 100} cy={100 - ease(i / last) * 100} fill={color} />)} />
+          dots={colors.map((color, i) => <circle className="dot" key={i} r="2.5" cx={(i / last) * 100} cy={100 - ease(i / last) * 100} fill={paint(color, showFallback)} />)} />
       </figure>
       <figure>
         <figcaption>Hue shift <button aria-label="Reset hue shift" onClick={() => update({ hue: noShift })}>Reset</button></figcaption>

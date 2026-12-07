@@ -25,6 +25,7 @@ const near = (actual: string, expected: string) => {
   expect(a).toHaveLength(e.length);
   a.forEach((color, i) => [1, 3, 5].forEach(k => expect(Math.abs(parseInt(color.slice(k, k + 2), 16) - parseInt(e[i].slice(k, k + 2), 16))).toBeLessThanOrEqual(1)));
 };
+const fallbacks = () => fireEvent.click(screen.getByLabelText('Show fallback colors'));
 const compared = () => within(screen.getByLabelText('Comparison')).getAllByRole('button').map(slot => slot.textContent);
 
 beforeEach(async () => { copied = ''; localStorage.clear(); await open(); });
@@ -126,6 +127,7 @@ test('compared colors follow the ramp and stay when their source is gone', async
   await click('Add background');
   type('Background 3', '#330000');
   type('Background 4', '#003300');
+  fallbacks();
   await click(/#330000/);
   expect(compared()).toEqual(['#330000', '']);
   expect(copied).toBe('#330000');
@@ -176,6 +178,7 @@ test('damaged storage does not break the page', async () => {
 test('everything but saving works when storage is full', async () => {
   const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
   try {
+    fallbacks();
     await click('On start color #0a3d2e');
     expect(copied).toBe('#0a3d2e');
     expect(compared()).toEqual(['#0a3d2e', '']);
@@ -208,4 +211,22 @@ test('a ramp stored before oklch loads with the same colors', async () => {
   }));
   await open();
   expect(await copy('colors')).toBe('#12351f,#254730,#375a41,#4b6e54,#5e8267,#73977b,#88ac8f,#9dc2a4,#b3d8b9,#c9efcf');
+});
+
+test('colors read as oklch until fallbacks are shown, and always copy as hex', async () => {
+  await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Copy and compare oklch\(/ })[0]); });
+  expect(copied).toMatch(/^#[0-9a-f]{6}$/);
+  fallbacks();
+  expect(screen.queryAllByRole('button', { name: /oklch\(/ })).toHaveLength(0);
+  expect(screen.getAllByRole('button', { name: /Copy and compare #22503b/ }).length).toBeGreaterThan(0);
+  await open();
+  expect(screen.queryAllByRole('button', { name: /oklch\(/ })).toHaveLength(0);
+});
+
+test('copies are hex even for colors outside sRGB', async () => {
+  type('Start color', 'oklch(0.300 0.300 2.4)');
+  expect(await copy('colors')).toMatch(/^#[0-9a-f]{6}(,#[0-9a-f]{6})+$/);
+  await click(/^On start color/);
+  await click(/^Copy oklch\(/);
+  expect(copied).toMatch(/^#[0-9a-f]{6}$/);
 });

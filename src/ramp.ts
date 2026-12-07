@@ -69,6 +69,10 @@ export const colorsOf = (s: Settings): Shown[] => {
   const base = baseAt(s), hue = hueAt(s), chroma = chromaAt(s), last = s.count + 1;
   return Array.from({ length: last + 1 }, (_, i) => shownOf(finish(base(i), hue(i / last), chroma(i / last), s)));
 };
+/** What to paint a color with: its true oklch only when sRGB cannot show it and fallbacks are off. */
+export const paint = (c: Shown, fallback: boolean) => (fallback || !c.outside ? c.hex : c.oklch);
+/** The text that names a color: oklch, or its fallback hex. */
+export const label = (c: Shown, fallback: boolean) => (fallback ? c.hex : c.oklch);
 export const rampOf = (s: Settings) => colorsOf(s).map(c => c.hex);
 
 export const backgroundsOf = (s: Settings, colors: Shown[]): Shown[] =>
