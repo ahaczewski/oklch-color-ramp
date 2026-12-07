@@ -51,15 +51,17 @@ export const gradientOf = (c: Lch, ch: Channel) => {
   return `linear-gradient(90deg, ${stops.join(', ')})`;
 };
 
-/** The nearest sRGB edge within tolerance (channel units), rounded to the channel's digits and nudged to the inside. Otherwise v. */
+/** The nearest sRGB edge within tolerance (channel units), rounded to the channel's digits and stepped to the inside, so the color stored with it is inside sRGB. Otherwise v. */
 export const snapTo = (c: Lch, ch: Channel, v: number, tolerance: number) => {
-  const edge = edgesOf(c, ch).reduce<number | undefined>((best, e) => (best === undefined || Math.abs(e - v) < Math.abs(best - v) ? e : best), undefined);
+  // The other channels as they will be stored, since their rounding moves the edge.
+  const s = toLch(formatOklch(c));
+  const edge = edgesOf(s, ch).reduce<number | undefined>((best, e) => (best === undefined || Math.abs(e - v) < Math.abs(best - v) ? e : best), undefined);
   if (edge === undefined || Math.abs(edge - v) > tolerance) return v;
   const { max, digits } = ranges[ch], unit = 10 ** -digits;
   const wrap = (x: number) => (ch === 'H' ? ((x % 360) + 360) % 360 : Math.min(max, Math.max(0, x)));
-  const ok = (x: number) => inSrgb(toLch(formatOklch(withValue(c, ch, x))));
-  const probe = max * 1e-5, inward = fits(c, ch, edge - probe) ? -1 : 1;
-  let result = wrap(Number(edge.toFixed(digits)));
-  for (let i = 0; i < 3 && !ok(result); i++) result = wrap(Number((result + inward * unit).toFixed(digits)));
-  return result;
+  const inward = fits(s, ch, edge - max * 1e-5) ? -1 : 1;
+  for (let x = wrap(Number(edge.toFixed(digits))), i = 0; i <= max / unit; i++, x = wrap(Number((x + inward * unit).toFixed(digits)))) {
+    if (inSrgb(toLch(formatOklch(withValue(s, ch, x))))) return x;
+  }
+  return v;
 };
