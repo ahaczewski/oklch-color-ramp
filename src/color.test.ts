@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { apca, bezier, contrast, lchToHex, makeRamp, shift, tint, toLch } from './color';
+import { apca, bezier, contrast, formatOklch, inSrgb, lchToHex, makeRamp, parseColor, shift, tint, toLch } from './color';
 
 const lightness = (color: string) => toLch(color).L;
 
@@ -47,4 +47,23 @@ test('bezier runs from its first to its last height', () => {
   expect(bezier([0.42, 0, 0.58, 1])(0.5)).toBeCloseTo(0.5);
   const curve = bezier([0.33, 0.5, 0.67, 0.5], 0.2, 0.9);
   expect([curve(0), curve(1)]).toEqual([0.2, expect.closeTo(0.9)]);
+});
+
+test('color text is hex or oklch, and comes back canonical', () => {
+  expect(parseColor('#ABC')).toBe('#aabbcc');
+  expect(parseColor('oklch(0.3 0.12 20)')).toBe('oklch(0.300 0.120 20.0)');
+  expect(parseColor('OKLCH( 50% .1 380deg )')).toBe('oklch(0.500 0.100 20.0)');
+  expect(parseColor('oklch(0.5 0.1 -20)')).toBe('oklch(0.500 0.100 340.0)');
+  for (const bad of ['oklch(1.2 0 0)', 'oklch(0.5 0.5 0)', 'oklch(0.5 -0.1 0)', 'oklch(NaN 0 0)', 'oklch(0.5 0.1)', 'red', ''])
+    expect(parseColor(bad)).toBeUndefined();
+});
+
+test('oklch text keeps its hue at zero chroma', () => {
+  expect((toLch('oklch(0.500 0.000 120.0)').h * 180) / Math.PI).toBeCloseTo(120);
+  expect(formatOklch(toLch('oklch(0.500 0.000 120.0)'))).toBe('oklch(0.500 0.000 120.0)');
+});
+
+test('sRGB tells hex colors from colors outside it', () => {
+  expect(['#000000', '#ffffff', '#ff0000', '#0588fe'].every(hex => inSrgb(toLch(hex)))).toBe(true);
+  expect(inSrgb(toLch('oklch(0.300 0.300 2.4)'))).toBe(false);
 });

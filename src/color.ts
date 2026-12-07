@@ -1,5 +1,5 @@
-/** Colors are lowercase '#rrggbb' strings everywhere. */
-type Lch = { L: number; C: number; h: number };
+/** Colors are lowercase '#rrggbb' or 'oklch(L C H)' strings everywhere, with L and C to 3 decimals and H to 1. */
+export type Lch = { L: number; C: number; h: number };
 
 export const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -9,12 +9,40 @@ export const parseHex = (text: string): string | undefined => {
   return digits && '#' + (digits.length === 3 ? digits.replace(/./g, '$&$&') : digits);
 };
 
+const number = (text: string, unit: string) => {
+  const digits = text.toLowerCase().endsWith(unit) ? text.slice(0, text.length - unit.length) : text;
+  return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(digits) ? Number(digits) : NaN;
+};
+
+const parseOklch = (text: string): Lch | undefined => {
+  const parts = text.trim().match(/^oklch\(\s*(\S+)\s+(\S+)\s+([^\s)]+)\s*\)$/i)?.slice(1);
+  if (!parts) return;
+  const L = parts[0].endsWith('%') ? number(parts[0], '%') / 100 : number(parts[0], ''), C = number(parts[1], ''), h = number(parts[2], 'deg');
+  if (!(L >= 0 && L <= 1 && C >= 0 && C <= 0.37 && Number.isFinite(h))) return;
+  return { L, C, h: (h * Math.PI) / 180 };
+};
+
+/** Canonical oklch text. The hue is turned into [0, 360) and rounded before it is wrapped, so 359.96 gives 0.0. */
+export const formatOklch = ({ L, C, h }: Lch) => {
+  const degrees = ((Math.round(((h * 180) / Math.PI) * 10) / 10) % 360 + 360) % 360;
+  return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${degrees.toFixed(1)})`;
+};
+
+/** Reads a hex color (see parseHex) or 'oklch(L C H)'. Gives canonical text, or undefined for anything else. */
+export const parseColor = (text: string): string | undefined => {
+  const lch = parseOklch(text);
+  return lch ? formatOklch(lch) : parseHex(text);
+};
+
 const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linearRgb = (hex: string) => channels(hex).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
 
 // sRGB <-> OKLCH, matrices from Bjorn Ottosson's OKLab reference.
-export const toLch = (hex: string): Lch => {
-  const [r, g, b] = linearRgb(hex);
+/** Lightness, chroma and hue (radians) of a hex or oklch color. Oklch text keeps its numbers, even the hue of a grey. */
+export const toLch = (color: string): Lch => {
+  const written = parseOklch(color);
+  if (written) return written;
+  const [r, g, b] = linearRgb(color);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -45,6 +73,9 @@ export const checkGamut = <T>(work: () => T): [T, boolean] => {
   const before = pulledIn, result = work();
   return [result, pulledIn !== before];
 };
+
+/** Whether the color fits in sRGB, with the tolerance lchToHex uses. */
+export const inSrgb = ({ L, C, h }: Lch) => inGamut(lchToLinear(L, C, h));
 
 /** A color outside sRGB gives up chroma and keeps its lightness and hue. */
 export const lchToHex = (L: number, C: number, h: number) => {

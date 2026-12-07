@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { parseHex } from './color';
+import { parseColor } from './color';
 
 type ColorFieldProps = { label: string; value: string; onChange: (color: string) => void; children?: ReactNode };
 
@@ -11,7 +11,7 @@ export function ColorField({ label, value, onChange, children }: ColorFieldProps
   const [draft, setDraft] = useState<string | null>(null);
   const type = (text: string) => {
     setDraft(text);
-    const color = parseHex(text);
+    const color = parseColor(text);
     if (color && color !== value) onChange(color);
   };
   return (
@@ -20,7 +20,7 @@ export function ColorField({ label, value, onChange, children }: ColorFieldProps
       <div className="pair">
         <input type="color" value={value} onChange={e => onChange(e.target.value)} aria-label={`Pick ${label.toLowerCase()}`} />
         <input type="text" id={id} value={draft ?? value} spellCheck={false} autoComplete="off"
-          aria-invalid={draft !== null && !parseHex(draft)}
+          aria-invalid={draft !== null && !parseColor(draft)}
           onChange={e => type(e.target.value)}
           onBlur={() => setDraft(null)}
           onKeyDown={e => { if (e.key === 'Enter') setDraft(null); }} />
