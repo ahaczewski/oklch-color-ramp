@@ -35,6 +35,9 @@ type RampStore = {
   /** Mark colors that sRGB cannot show. A preference of this browser, not part of the ramp. */
   markOutside: boolean;
   setMarkOutside: (mark: boolean) => void;
+  /** Paint and name colors outside sRGB by their hex fallback instead of their oklch. A preference of this browser. */
+  showFallback: boolean;
+  setShowFallback: (show: boolean) => void;
   update: (patch: Partial<Settings>) => void;
   /** Removes one of the added backgrounds, by its index in moreBgs. */
   removeBackground: (index: number) => void;
@@ -48,6 +51,8 @@ export const useRamp = create<RampStore>()(persist(immer((set, get) => ({
   turn: 0,
   markOutside: true,
   setMarkOutside: mark => set({ markOutside: mark }),
+  showFallback: false,
+  setShowFallback: show => set({ showFallback: show }),
   update: patch => {
     const before = get().settings;
     const settings = { ...before, ...patch };
@@ -81,10 +86,11 @@ export const useRamp = create<RampStore>()(persist(immer((set, get) => ({
 })), {
   name: 'oklch-color-ramp',
   storage: forgiving,
-  partialize: ({ settings, markOutside }) => ({ settings, markOutside }),
+  partialize: ({ settings, markOutside, showFallback }) => ({ settings, markOutside, showFallback }),
   merge: (stored, now) => {
-    const { settings, markOutside } = (stored ?? {}) as Partial<RampStore>;
-    return { ...now, settings: readSettings(settings) ?? now.settings, markOutside: typeof markOutside === 'boolean' ? markOutside : now.markOutside };
+    const { settings, markOutside, showFallback } = (stored ?? {}) as Partial<RampStore>;
+    return { ...now, settings: readSettings(settings) ?? now.settings, markOutside: typeof markOutside === 'boolean' ? markOutside : now.markOutside,
+      showFallback: typeof showFallback === 'boolean' ? showFallback : now.showFallback };
   },
 }));
 
