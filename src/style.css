@@ -15,7 +15,6 @@ output { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
 input, select, button { font: inherit; color: inherit; accent-color: var(--ink); }
 input:not([type=range]), select { height: 44px; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
-input[type=color] { width: 56px; padding: 4px; flex: none; }
 input[type=text] { width: 9em; padding: 0 10px; font-family: var(--mono); }
 input[type=range] { flex: 1; height: 44px; margin: 0; }
 input[aria-invalid=true] { border: 2px solid var(--bad); }
@@ -33,6 +32,19 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .pair { display: flex; gap: 8px; }
 .pair output { align-self: center; text-align: right; }
 .list { display: contents; }
+
+.pick { width: 56px; height: 44px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.picker { position: fixed; inset: auto; margin: 0; width: 260px; padding: 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; cursor: default; }
+.picker p { margin: 0; }
+.preview { padding: 10px 12px; border-radius: 4px; font: 14px var(--mono); overflow-wrap: anywhere; }
+/* Two lines kept for the note, so a picker placed above its button does not grow over it. */
+.picker .outside-note { min-height: 3em; margin: 4px 0; font-size: 14px; }
+.channel { display: grid; grid-template-columns: 1ch 1fr 5em; gap: 8px; align-items: center; }
+.channel input { width: 100%; padding: 0 4px; font-family: var(--mono); }
+/* 44 px to touch, 28 px painted. */
+.strip { position: relative; height: 44px; padding: 8px 0; background-clip: content-box; touch-action: none; cursor: pointer; }
+.hatch { position: absolute; top: 8px; bottom: 8px; background: repeating-linear-gradient(45deg, rgb(0 0 0 / .45) 0 2px, rgb(255 255 255 / .25) 2px 4px, transparent 4px 8px); }
+.thumb { position: absolute; top: 4px; bottom: 4px; width: 8px; translate: -50%; border: 2px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000; }
 
 .panel { padding: 28px max(4vw, 16px) 40px; }
 .panel, .ground { cursor: copy; }

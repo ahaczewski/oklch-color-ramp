@@ -1,9 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { toLch } from './color';
 
 let copied = '';
 Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { copied = text; } } });
 Element.prototype.scrollIntoView = () => {};
+// jsdom has no Popover API, so open a popover when its trigger is clicked, as browsers do.
+if (!HTMLElement.prototype.showPopover) document.addEventListener('click', e => {
+  const trigger = (e.target as Element).closest('[popovertarget]');
+  const popover = trigger && document.getElementById(trigger.getAttribute('popovertarget')!);
+  popover?.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState: 'open' }));
+});
 
 /** Opens the page like a new visit: only browser storage carries over. */
 const open = async () => {
@@ -14,7 +21,11 @@ const open = async () => {
 };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const click = (name: string | RegExp) => act(async () => { fireEvent.click(button(name)); });
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+// Only inputs: each picker is also labelled with its field's name.
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label, { selector: 'input, select' });
+const type = (label: string, value: string) => fireEvent.change(field(label), { target: { value } });
+const strip = (name: string) => screen.getByRole('slider', { name, hidden: true });
+const now = (name: string) => strip(name).getAttribute('aria-valuenow');
 const copy = async (what: 'colors' | 'ramp') => { await click(`Copy ${what}`); return copied; };
 const paste = async (what: 'colors' | 'ramp', text: string) => {
   if (!screen.queryByLabelText(`Paste ${what} here`)) await click(`Paste ${what}`);
@@ -111,7 +122,7 @@ test('a start color typed as oklch shapes the ramp', async () => {
   expect(await copy('colors')).not.toBe(before);
   expect(await copy('colors')).toMatch(/^#[0-9a-f]{6}(,#[0-9a-f]{6})+$/);
   type('Start color', 'oklch(0.3 0.5 250)');
-  expect(screen.getByLabelText('Start color').getAttribute('aria-invalid')).toBe('true');
+  expect(field('Start color').getAttribute('aria-invalid')).toBe('true');
   expect(JSON.parse(await copy('ramp')).start).toBe('oklch(0.300 0.100 250.0)');
 });
 
@@ -146,9 +157,9 @@ test('the current ramp and saved ramps survive a reload', async () => {
   type('Start color', '#445566');
   await click('Save ramp');
   await open();
-  expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#445566');
+  expect(field('Start color')).toHaveProperty('value', '#445566');
   await click('Load #112233 to #f6f2a6');
-  expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#112233');
+  expect(field('Start color')).toHaveProperty('value', '#112233');
   await click('Delete #112233 to #f6f2a6');
   await click('Confirm deleting #112233 to #f6f2a6');
   await open();
@@ -171,7 +182,7 @@ test('damaged storage does not break the page', async () => {
     localStorage.setItem('oklch-color-ramp', damaged);
     localStorage.setItem('oklch-color-ramp-saved', damaged);
     await open();
-    expect(screen.getByLabelText('Start color')).toHaveProperty('value', '#0a3d2e');
+    expect(field('Start color')).toHaveProperty('value', '#0a3d2e');
   }
 });
 
@@ -229,4 +240,60 @@ test('copies are hex even for colors outside sRGB', async () => {
   await click(/^On start color/);
   await click(/^Copy oklch\(/);
   expect(copied).toMatch(/^#[0-9a-f]{6}$/);
+});
+
+test('the picker moves the start color live', async () => {
+  const colors = await copy('colors');
+  await click('Pick start color');
+  fireEvent.keyDown(strip('Lightness'), { key: 'ArrowUp' });
+  expect(field('Start color').value).toMatch(/^oklch\(0\.\d{3} 0\.\d{3} \d+\.\d\)$/);
+  expect(field('Start color').value.split(/[( ]/)[1]).toBe((toLch('#0a3d2e').L + 0.01).toFixed(3));
+  expect(await copy('colors')).not.toBe(colors);
+  const hue = Number(now('Hue'));
+  fireEvent.keyDown(strip('Hue'), { key: 'ArrowUp', shiftKey: true });
+  expect(Number(now('Hue'))).toBeCloseTo(hue + 10, 5);
+});
+
+test('a grey keeps its hue', async () => {
+  await click('Pick start color');
+  for (let i = 0; i < 100 && now('Chroma') !== '0'; i++) fireEvent.keyDown(strip('Chroma'), { key: 'ArrowDown' });
+  expect(now('Chroma')).toBe('0');
+  const hue = now('Hue'), end = field('Start color').value.split(' ')[2];
+  fireEvent.keyDown(strip('Chroma'), { key: 'ArrowUp' });
+  expect(now('Hue')).toBe(hue);
+  expect(field('Start color').value).toMatch(/ 0\.005 /);
+  expect(field('Start color').value.endsWith(` ${end}`)).toBe(true);
+  await open();
+  expect(field('Start color').value.endsWith(` ${end}`)).toBe(true);
+});
+
+test('the number beside a strip sets its value', async () => {
+  await click('Pick start color');
+  type('Chroma value', '0.123');
+  expect(field('Start color').value).toContain(' 0.123 ');
+  expect(now('Chroma')).toBe('0.123');
+  const start = field('Start color').value;
+  for (const bad of ['0.5', '-1', 'abc']) {
+    type('Chroma value', bad);
+    expect(field('Chroma value').getAttribute('aria-invalid')).toBe('true');
+    expect(field('Start color').value).toBe(start);
+  }
+  fireEvent.blur(field('Chroma value'));
+  fireEvent.keyDown(strip('Chroma'), { key: 'ArrowUp' });
+  expect(field('Chroma value').value).toBe('0.128');
+});
+
+test('typing a color moves the strips', async () => {
+  await click('Pick start color');
+  type('Start color', 'oklch(0.4 0.1 200)');
+  expect(now('Hue')).toBe('200');
+  expect(now('Lightness')).toBe('0.4');
+});
+
+test('every color field has the picker', async () => {
+  await click('Add middle color');
+  fireEvent.change(field('Background'), { target: { value: 'custom' } });
+  for (const name of ['Start color', 'End color', 'Mix in color', 'Middle color 1', 'Background 1', 'Background 2']) {
+    expect(button(`Pick ${name.toLowerCase()}`)).toBeTruthy();
+  }
 });
