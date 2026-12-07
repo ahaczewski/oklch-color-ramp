@@ -383,3 +383,12 @@ test('an open picker follows its button on scroll and resize, inside the page wi
     for (const size of ['clientWidth', 'clientHeight']) Reflect.deleteProperty(page, size);
   }
 });
+
+test('the outside note sits in the preview, so showing it moves nothing below', async () => {
+  await click('Pick start color');
+  const preview = document.getElementById(button('Pick start color').getAttribute('popovertarget')!)!.querySelector('.preview')!;
+  const note = () => preview.querySelector('[aria-live="polite"]');
+  expect(note()?.textContent).toBe('');
+  fireEvent.keyDown(strip('Chroma'), { key: 'End' });
+  expect(note()?.textContent).toBe('Outside sRGB, so shown with less chroma');
+});

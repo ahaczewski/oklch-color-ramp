@@ -36,8 +36,9 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .pick { width: 56px; height: 44px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 .picker { position: fixed; inset: auto; margin: 0; width: 260px; padding: 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; cursor: default; }
 .picker p { margin: 0; }
-.preview { min-height: 48px; padding: 10px 12px; border-radius: 4px; font: 14px var(--mono); overflow-wrap: anywhere; }
-.picker .outside-note { margin: 4px 0; font-size: 14px; }
+/* A fixed height that holds the color text and two lines of note, so the note never moves the strips. */
+.preview { height: 76px; margin-bottom: 4px; padding: 10px 12px; border-radius: 4px; font: 14px/20px var(--mono); overflow-wrap: anywhere; }
+.preview .outside-note { color: inherit; font: 13px/18px system-ui, sans-serif; }
 .channel { display: grid; grid-template-columns: 1fr 5em; column-gap: 8px; align-items: center; }
 .channel .strip { grid-column: 1 / -1; }
 .channel input { width: 100%; padding: 0 4px; font-family: var(--mono); }
