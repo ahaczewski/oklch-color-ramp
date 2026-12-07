@@ -5,11 +5,16 @@ import { toLch } from './color';
 let copied = '';
 Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { copied = text; } } });
 Element.prototype.scrollIntoView = () => {};
-// jsdom has no Popover API, so open a popover when its trigger is clicked, as browsers do.
+// jsdom has no Popover API, so open or close a popover when its trigger is clicked, as browsers do.
+const shown = new WeakSet<Element>();
 if (!HTMLElement.prototype.showPopover) document.addEventListener('click', e => {
   const trigger = (e.target as Element).closest('[popovertarget]');
   const popover = trigger && document.getElementById(trigger.getAttribute('popovertarget')!);
-  popover?.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState: 'open' }));
+  if (!popover) return;
+  const newState = shown.has(popover) ? 'closed' : 'open';
+  if (newState === 'open') shown.add(popover);
+  else shown.delete(popover);
+  for (const type of ['beforetoggle', 'toggle']) popover.dispatchEvent(Object.assign(new Event(type), { newState }));
 });
 
 /** Opens the page like a new visit: only browser storage carries over. */
@@ -225,13 +230,24 @@ test('a ramp stored before oklch loads with the same colors', async () => {
 });
 
 test('colors read as oklch until fallbacks are shown, and always copy as hex', async () => {
-  await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Copy and compare oklch\(/ })[0]); });
+  const swatch = screen.getAllByRole('button', { name: /Copy and compare oklch\(/ })[0];
+  await act(async () => { fireEvent.click(swatch); });
   expect(copied).toMatch(/^#[0-9a-f]{6}$/);
   fallbacks();
+  expect(swatch.getAttribute('aria-label')).toBe(`Copy and compare ${copied}`);
   expect(screen.queryAllByRole('button', { name: /oklch\(/ })).toHaveLength(0);
   expect(screen.getAllByRole('button', { name: /Copy and compare #22503b/ }).length).toBeGreaterThan(0);
   await open();
   expect(screen.queryAllByRole('button', { name: /oklch\(/ })).toHaveLength(0);
+});
+
+test('the fallback choice is read back only when it is true or false', async () => {
+  const oklchLabels = () => screen.queryAllByRole('button', { name: /Copy and compare oklch\(/ }).length;
+  for (const [stored, labels] of [['yes', true], [1, true], [null, true], [true, false], [false, true]] as const) {
+    localStorage.setItem('oklch-color-ramp', JSON.stringify({ state: { showFallback: stored }, version: 0 }));
+    await open();
+    expect(oklchLabels() > 0, String(stored)).toBe(labels);
+  }
 });
 
 test('copies are hex even for colors outside sRGB', async () => {
@@ -269,9 +285,10 @@ test('a grey keeps its hue', async () => {
 
 test('the number beside a strip sets its value', async () => {
   await click('Pick start color');
-  type('Chroma value', '0.123');
+  type('Chroma value', '0,123');
   expect(field('Start color').value).toContain(' 0.123 ');
   expect(now('Chroma')).toBe('0.123');
+  expect(field('Chroma value').getAttribute('inputmode')).toBe('decimal');
   const start = field('Start color').value;
   for (const bad of ['0.5', '-1', 'abc']) {
     type('Chroma value', bad);
@@ -295,5 +312,74 @@ test('every color field has the picker', async () => {
   fireEvent.change(field('Background'), { target: { value: 'custom' } });
   for (const name of ['Start color', 'End color', 'Mix in color', 'Middle color 1', 'Background 1', 'Background 2']) {
     expect(button(`Pick ${name.toLowerCase()}`)).toBeTruthy();
+  }
+});
+
+test('Home, End and Page keys move a strip far', async () => {
+  await click('Pick start color');
+  const key = (name: string, k: string) => fireEvent.keyDown(strip(name), { key: k });
+  key('Hue', 'End');
+  expect(now('Hue')).toBe('359.9');
+  key('Hue', 'Home');
+  expect(now('Hue')).toBe('0');
+  key('Chroma', 'End');
+  expect(now('Chroma')).toBe('0.37');
+  key('Lightness', 'Home');
+  key('Lightness', 'PageUp');
+  expect(now('Lightness')).toBe('0.1');
+  key('Lightness', 'PageDown');
+  expect(now('Lightness')).toBe('0');
+});
+
+test('dragging hue to the right end stays at the right end', async () => {
+  await click('Pick start color');
+  const hue = strip('Hue');
+  Object.assign(hue, { setPointerCapture: () => {}, hasPointerCapture: () => true });
+  vi.spyOn(hue, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, width: 200 }));
+  fireEvent.pointerDown(hue, { pointerId: 1, clientX: 250 });
+  expect(Number(now('Hue'))).toBeGreaterThan(355);
+});
+
+test('a strip move that changes no stored digit writes nothing', async () => {
+  await click('Pick start color');
+  type('Chroma value', '0');
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  try {
+    fireEvent.keyDown(strip('Chroma'), { key: 'ArrowDown' });
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    write.mockRestore();
+  }
+});
+
+test('the picker closes from its button', async () => {
+  await click('Pick start color');
+  expect(button('Pick start color').getAttribute('aria-expanded')).toBe('true');
+  await click('Pick start color');
+  expect(button('Pick start color').getAttribute('aria-expanded')).toBe('false');
+});
+
+test('an open picker follows its button on scroll and resize, inside the page without its scrollbar', async () => {
+  const page = document.documentElement, rect = (x: number, y: number, width: number, height: number) => DOMRect.fromRect({ x, y, width, height });
+  Object.defineProperties(page, { clientWidth: { value: 1000, configurable: true }, clientHeight: { value: 800, configurable: true } });
+  try {
+    const trigger = button('Pick start color'), popover = document.getElementById(trigger.getAttribute('popovertarget')!)!;
+    const at = vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(50, 100, 56, 44));
+    vi.spyOn(popover, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 260, 300));
+    await click('Pick start color');
+    await new Promise(requestAnimationFrame);
+    expect([popover.style.top, popover.style.bottom, popover.style.left]).toEqual(['148px', 'auto', '50px']);
+    at.mockReturnValue(rect(900, 700, 56, 44));
+    fireEvent.scroll(document);
+    expect([popover.style.top, popover.style.bottom, popover.style.left]).toEqual(['auto', '104px', '732px']);
+    at.mockReturnValue(rect(60, 100, 56, 44));
+    fireEvent(window, new Event('resize'));
+    expect(popover.style.left).toBe('60px');
+    await click('Pick start color');
+    at.mockReturnValue(rect(70, 100, 56, 44));
+    fireEvent(window, new Event('resize'));
+    expect(popover.style.left).toBe('60px');
+  } finally {
+    for (const size of ['clientWidth', 'clientHeight']) Reflect.deleteProperty(page, size);
   }
 });

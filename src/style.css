@@ -15,7 +15,8 @@ output { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
 input, select, button { font: inherit; color: inherit; accent-color: var(--ink); }
 input:not([type=range]), select { height: 44px; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
-input[type=text] { width: 9em; padding: 0 10px; font-family: var(--mono); }
+/* Room for the longest color text, oklch(1.000 0.370 359.9), plus padding and border. */
+input[type=text] { width: calc(24ch + 22px); padding: 0 10px; font-family: var(--mono); }
 input[type=range] { flex: 1; height: 44px; margin: 0; }
 input[aria-invalid=true] { border: 2px solid var(--bad); }
 select { padding: 0 10px; }
@@ -23,10 +24,9 @@ select option { background: var(--bg); }
 header button, .settings button, .saved button { height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; cursor: pointer; }
 
 header { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px max(4vw, 16px) 20px; }
-header input[type=text] { flex: 1; }
+header input[type=text] { flex: 1 1 auto; }
 h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
-.field { flex: 0 0 156px; }
-.field.removable { flex-basis: 250px; }
+.field { flex: 0 1 auto; }
 .field.wide { flex: 1 1 200px; max-width: 340px; }
 .field label { display: block; }
 .pair { display: flex; gap: 8px; }
@@ -36,10 +36,10 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .pick { width: 56px; height: 44px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 .picker { position: fixed; inset: auto; margin: 0; width: 260px; padding: 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; cursor: default; }
 .picker p { margin: 0; }
-.preview { padding: 10px 12px; border-radius: 4px; font: 14px var(--mono); overflow-wrap: anywhere; }
-/* Two lines kept for the note, so a picker placed above its button does not grow over it. */
-.picker .outside-note { min-height: 3em; margin: 4px 0; font-size: 14px; }
-.channel { display: grid; grid-template-columns: 1ch 1fr 5em; gap: 8px; align-items: center; }
+.preview { min-height: 48px; padding: 10px 12px; border-radius: 4px; font: 14px var(--mono); overflow-wrap: anywhere; }
+.picker .outside-note { margin: 4px 0; font-size: 14px; }
+.channel { display: grid; grid-template-columns: 1fr 5em; column-gap: 8px; align-items: center; }
+.channel .strip { grid-column: 1 / -1; }
 .channel input { width: 100%; padding: 0 4px; font-family: var(--mono); }
 /* 44 px to touch, 28 px painted. */
 .strip { position: relative; height: 44px; padding: 8px 0; background-clip: content-box; touch-action: none; cursor: pointer; }
@@ -70,7 +70,7 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .fields { flex: 1 1 300px; max-width: 520px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; }
 .fields .field { display: contents; }
 .fields .removable .pair { flex-wrap: wrap; }
-.fields .removable input[type=text] { flex: 1 1 100px; max-width: 9em; }
+.fields .removable input[type=text] { flex: 1 1 100px; max-width: calc(24ch + 22px); }
 .fields .add { grid-column: 2; justify-self: start; }
 .fields .check { grid-column: 2; display: flex; gap: 8px; align-items: center; min-height: 44px; }
 .check input { width: 20px; height: 20px; margin: 0; }
@@ -98,7 +98,7 @@ figure svg * { vector-effect: non-scaling-stroke; }
 
 .compare { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr 132px; padding: 8px; background: var(--bg); border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
 .compare p { margin: 0; padding: 8px 4px 0 12px; }
-.slot { display: flex; min-height: 96px; padding: 8px; border: 0; border-radius: 0; background: none; font-family: var(--mono); cursor: copy; }
+.slot { display: flex; min-height: 96px; padding: 8px; border: 0; border-radius: 0; background: none; font-family: var(--mono); overflow-wrap: anywhere; cursor: copy; }
 .slot:disabled { cursor: default; }
 .result span { display: flex; justify-content: space-between; }
 .result b { font-weight: 600; }
