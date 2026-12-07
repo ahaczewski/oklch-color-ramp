@@ -4,10 +4,16 @@ import { backgroundsOf, type Settings } from './ramp';
 import { useRamp, type Source } from './store';
 
 type Hovered = { swatch: HTMLElement; i: number; background: string; settings: Settings };
-type PanelsProps = { settings: Settings; colors: string[]; copyColor: (color: string) => void };
+type PanelsProps = {
+  settings: Settings;
+  colors: string[];
+  /** For each color, whether to mark it as outside sRGB. */
+  outside: boolean[];
+  copyColor: (color: string) => void;
+};
 
 /** The ramp on each background. */
-export function Panels({ settings, colors, copyColor }: PanelsProps) {
+export function Panels({ settings, colors, outside, copyColor }: PanelsProps) {
   const pick = useRamp(state => state.pick);
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const hide = () => setHovered(null);
@@ -30,6 +36,7 @@ export function Panels({ settings, colors, copyColor }: PanelsProps) {
           <h2>
             <button className="ground" style={{ color: textOn(background) }}>
               On {custom ? 'background' : ['start', 'end'][p]} color {background}
+              {!custom && outside[p && colors.length - 1] && ', outside sRGB'}
             </button>
           </h2>
           <div className="ramp" style={{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }}>
@@ -37,7 +44,8 @@ export function Panels({ settings, colors, copyColor }: PanelsProps) {
               const i = s + first;
               const show = (e: { currentTarget: HTMLElement }) => setHovered({ swatch: e.currentTarget, i, background, settings });
               return (
-                <button className="swatch" key={s} style={{ background: color }} aria-label={`Copy and compare ${color}`} aria-describedby="tip"
+                <button className={outside[i] ? 'swatch outside' : 'swatch'} key={s} style={{ background: color }}
+                  aria-label={`Copy and compare ${color}${outside[i] ? ', outside sRGB' : ''}`} aria-describedby="tip"
                   onMouseEnter={show} onFocus={show} onMouseLeave={hide} onBlur={hide}
                   onClick={e => {
                     e.stopPropagation(); // or the panel would add its background too
@@ -49,12 +57,12 @@ export function Panels({ settings, colors, copyColor }: PanelsProps) {
         </section>
       ))}
       {/* A changed ramp may have moved or removed the swatch. */}
-      {hovered?.settings === settings && <Tip {...hovered} colors={colors} />}
+      {hovered?.settings === settings && <Tip {...hovered} colors={colors} outside={outside[hovered.i]} />}
     </main>
   );
 }
 
-function Tip({ swatch, i, background, colors }: Hovered & { colors: string[] }) {
+function Tip({ swatch, i, background, colors, outside }: Hovered & { colors: string[]; outside: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const tip = ref.current!, box = swatch.getBoundingClientRect();
@@ -70,6 +78,7 @@ function Tip({ swatch, i, background, colors }: Hovered & { colors: string[] }) 
   return (
     <div id="tip" role="tooltip" ref={ref}>
       <b>{color}</b> Click to copy and compare
+      {outside && <div className="outside-note">Outside sRGB, so shown with less chroma</div>}
       <table>
         <thead>
           <tr><td />{others.map(([name, other]) => <th scope="col" key={name}><i style={{ background: other }} />{name}</th>)}</tr>

@@ -13,7 +13,6 @@ type CurveProps = {
   className: string;
   /** Four x, y pairs from 0 to 1: first end, two handles, last end. */
   values: number[];
-  straight?: boolean;
   handles: Handle[];
   /** Describes a height to screen readers. */
   describe: (y: number) => string;
@@ -26,7 +25,7 @@ type CurveProps = {
 const steps: Record<string, [number, number]> = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, 0.02], ArrowDown: [0, -0.02] };
 
 /** A bezier curve with draggable handles. */
-export function Curve({ label, className, values, straight, handles, describe, onChange, back, dots }: CurveProps) {
+export function Curve({ label, className, values, handles, describe, onChange, back, dots }: CurveProps) {
   const [a, b, c, d, e, f, g, h] = values.map((v, i) => (i % 2 ? 100 - v * 100 : v * 100));
   const move = ({ point, vertical }: Handle, x: number, y: number) =>
     onChange(values.with(point * 2, vertical ? values[point * 2] : clamp(x)).with(point * 2 + 1, clamp(y)));
@@ -46,9 +45,9 @@ export function Curve({ label, className, values, straight, handles, describe, o
     <svg className={className} viewBox="-8 -8 116 116" role="group" aria-label={label}>
       {back}
       <g className="curve">
-        <path className="line" d={straight ? `M${a} ${b}L${g} ${h}` : `M${a} ${b}C${c} ${d} ${e} ${f} ${g} ${h}`} />
+        <path className="line" d={`M${a} ${b}C${c} ${d} ${e} ${f} ${g} ${h}`} />
         {dots}
-        {handles.length > 0 && <path className="arm" d={`M${a} ${b}L${c} ${d}M${g} ${h}L${e} ${f}`} />}
+        <path className="arm" d={`M${a} ${b}L${c} ${d}M${g} ${h}L${e} ${f}`} />
         {handles.map(handle => {
           const [x, y] = values.slice(handle.point * 2, handle.point * 2 + 2);
           return (

@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import { ColorField, ColorList } from './ColorField';
 import { Curve } from './Curve';
-import { baseOf, chromaAt, easeOf, finish, hueAt, noShift, type Settings } from './ramp';
+import { baseOf, chromaAt, easeOf, finish, hueAt, linear, noShift, type Settings } from './ramp';
 import { useRamp } from './store';
 
 const lightnessHandles = [{ point: 1, label: 'Lightness curve handle 1' }, { point: 2, label: 'Lightness curve handle 2' }];
@@ -14,17 +14,13 @@ const handlesFor = (name: string) => [
 const hueHandles = handlesFor('Hue shift'), chromaHandles = handlesFor('Chroma');
 
 export function SettingsSection({ settings, colors }: { settings: Settings; colors: string[] }) {
-  const { update, removeBackground } = useRamp.getState();
-  const { mode, points, hue, chroma, bgMode, bg, bg2, moreBgs } = settings;
+  const { update, removeBackground, setMarkOutside } = useRamp.getState();
+  const markOutside = useRamp(state => state.markOutside);
+  const { points, hue, chroma, bgMode, bg, bg2, moreBgs } = settings;
   const ease = easeOf(settings), last = colors.length - 1, hueOf = hueAt(settings), chromaOf = chromaAt(settings);
   return (
-    <section className="settings" aria-label="Steps and backgrounds">
+    <section className="settings" aria-label="Curves and backgrounds">
       <div className="fields">
-        <label htmlFor="mode">Steps</label>
-        <select id="mode" value={mode} onChange={e => update({ mode: e.target.value as Settings['mode'] })}>
-          <option value="linear">Linear</option>
-          <option value="curve">Curve (drag the handles)</option>
-        </select>
         <label htmlFor="bgMode">Background</label>
         <select id="bgMode" value={bgMode} onChange={e => {
           flushSync(() => update({ bgMode: e.target.value as Settings['bgMode'] }));
@@ -34,6 +30,10 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
           <option value="ends">Start and end colors</option>
           <option value="custom">Custom colors</option>
         </select>
+        <label className="check">
+          <input type="checkbox" checked={markOutside} onChange={e => setMarkOutside(e.target.checked)} />
+          Mark colors outside sRGB
+        </label>
         {bgMode === 'custom' && <>
           <ColorField label="Background 1" value={bg} onChange={color => update({ bg: color })} />
           <ColorField label="Background 2" value={bg2} onChange={color => update({ bg2: color })} />
@@ -44,9 +44,9 @@ export function SettingsSection({ settings, colors }: { settings: Settings; colo
         </>}
       </div>
       <figure>
-        <figcaption>Lightness curve</figcaption>
-        <Curve label="Lightness curve" className="steps" values={[0, 0, ...points, 1, 1]} straight={mode === 'linear'}
-          handles={mode === 'linear' ? [] : lightnessHandles} describe={y => `y ${y.toFixed(2)}`}
+        <figcaption>Lightness curve <button aria-label="Reset lightness curve" onClick={() => update({ points: linear })}>Reset</button></figcaption>
+        <Curve label="Lightness curve" className="steps" values={[0, 0, ...points, 1, 1]}
+          handles={lightnessHandles} describe={y => `y ${y.toFixed(2)}`}
           onChange={values => update({ points: values.slice(2, 6) })}
           back={<rect className="frame" width="100" height="100" />}
           dots={colors.map((color, i) => <circle className="dot" key={i} r="2.5" cx={(i / last) * 100} cy={100 - ease(i / last) * 100} fill={color} />)} />

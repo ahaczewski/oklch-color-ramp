@@ -41,6 +41,10 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .ground:focus-visible { outline-color: currentColor; }
 .ramp { display: grid; row-gap: 16px; }
 .swatch { height: 160px; border: 0; padding: 0; border-radius: 0; cursor: copy; }
+/* Red with a white edge, so the mark also shows on red swatches. */
+.swatch.outside { box-shadow: inset 0 0 0 2px #f00, inset 0 0 0 3px #fff; }
+.swatch.outside:hover, .swatch.outside:focus-visible { box-shadow: 0 0 0 4px #000, inset 0 0 0 2px #f00, inset 0 0 0 3px #fff; }
+.outside-note { color: var(--bad); }
 .swatch:hover, .swatch:focus-visible, .slot:enabled:hover, .slot:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px #000; position: relative; z-index: 1; }
 
 #tip { position: absolute; z-index: 3; width: max-content; max-width: calc(100vw - 16px); pointer-events: none; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; font-size: 14px; }
@@ -56,6 +60,8 @@ h1 { font-size: 20px; line-height: 1.1; margin: 0; flex-basis: 100%; }
 .fields .removable .pair { flex-wrap: wrap; }
 .fields .removable input[type=text] { flex: 1 1 100px; max-width: 9em; }
 .fields .add { grid-column: 2; justify-self: start; }
+.fields .check { grid-column: 2; display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.check input { width: 20px; height: 20px; margin: 0; }
 
 figure { margin: 0; width: 220px; flex: none; }
 figcaption { display: flex; justify-content: space-between; align-items: center; height: 44px; }

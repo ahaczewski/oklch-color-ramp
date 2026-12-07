@@ -2,7 +2,7 @@
 
 Build color ramps in OKLCH and check their contrast: https://ahaczewski.github.io/oklch-color-ramp/
 
-- Equal lightness steps, or a curve you drag, through any number of middle colors
+- Lightness steps along a curve you drag (equal steps by default), through any number of middle colors
 - Hue shift along the ramp, and a brand color mixed into it
 - Relative lightness, WCAG and APCA contrast against backgrounds, neighbors and any other color
 

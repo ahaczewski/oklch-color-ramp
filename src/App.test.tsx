@@ -37,6 +37,24 @@ test('ramps copied from the first version give the same colors', async () => {
   const { hue, ...older } = oldRamp;
   await paste('ramp', JSON.stringify({ ...older, start: '#222222', end: '#ffffff', mix: '#ff6600', mixAmount: '6' }));
   expect(await copy('colors')).toBe('#27201d,#3d3532,#524a47,#6a615e,#827975,#9b928e,#b5aca8,#d0c6c2,#ebe1dd,#ffffff');
+  await paste('ramp', JSON.stringify({ ...oldRamp, mode: 'curve' }));
+  expect(await copy('colors')).toBe('#003436,#003a34,#14473a,#325d4a,#557b62,#7e9d7f,#a5be99,#c6d6ad,#dfe3b6,#f0e4b8');
+});
+
+test('the lightness curve resets to equal steps', async () => {
+  const linear = await copy('colors');
+  fireEvent.keyDown(screen.getByRole('slider', { name: /Lightness curve handle 1/ }), { key: 'ArrowUp' });
+  expect(await copy('colors')).not.toBe(linear);
+  await click('Reset lightness curve');
+  expect(await copy('colors')).toBe(linear);
+});
+
+test('resetting a curve that is already reset keeps pasted colors', async () => {
+  const list = '#111111,#7a3a7a,#0588fe,#eeeeee';
+  await paste('colors', list);
+  await open();
+  await click('Reset lightness curve');
+  expect(await copy('colors')).toBe(list);
 });
 
 test('a copied ramp restores every setting', async () => {
@@ -68,7 +86,7 @@ test('text that is not a valid ramp changes nothing', async () => {
   const before = await copy('ramp');
   const bad = ['', 'x', 'null', '5', '[]', '{}', ...[
     { start: 'red' }, { bg: '"><img src=x>' }, { mix: 'url(//x)' }, { middles: null }, { middles: Array(101).fill('#ffffff') }, { moreBgs: ['#FFF'] },
-    { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { mode: 'x' }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { chroma: [0, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 2] }, { chroma: null }, { pasted: ['#ffffff'] },
+    { count: 0 }, { count: 25 }, { count: 1.5 }, { mixAmount: 101 }, { points: [0, 0, 2, 1] }, { hue: [0.2, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 0.5] }, { chroma: [0, 0.5, 0.3, 0.5, 0.6, 0.5, 1, 2] }, { chroma: null }, { pasted: ['#ffffff'] },
   ].map(change => JSON.stringify({ ...oldRamp, ...change }))];
   for (const text of bad) {
     await paste('ramp', text);
@@ -144,4 +162,19 @@ test('everything but saving works when storage is full', async () => {
   } finally {
     full.mockRestore();
   }
+});
+
+test('colors outside sRGB are marked until the marks are turned off', async () => {
+  const marked = () => screen.queryAllByRole('button', { name: /outside sRGB/ }).length;
+  expect(marked()).toBe(0);
+  for (const end of ['Chroma at start', 'Chroma at end']) {
+    for (let i = 0; i < 25; i++) fireEvent.keyDown(screen.getByRole('slider', { name: new RegExp(end) }), { key: 'ArrowUp' });
+  }
+  expect(marked()).toBeGreaterThan(0);
+  fireEvent.click(screen.getByLabelText('Mark colors outside sRGB'));
+  expect(marked()).toBe(0);
+  await open();
+  expect(marked()).toBe(0);
+  fireEvent.click(screen.getByLabelText('Mark colors outside sRGB'));
+  expect(marked()).toBeGreaterThan(0);
 });

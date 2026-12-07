@@ -37,9 +37,19 @@ const lchToLinear = (L: number, C: number, h: number) => {
 
 const inGamut = (rgb: number[]) => rgb.every(v => v > -1e-4 && v < 1.0001);
 
+// Counts the colors lchToHex had to pull into sRGB, so checkGamut can tell whether some work made any.
+let pulledIn = 0;
+
+/** Runs work and also tells whether it asked for a color sRGB cannot show, which then lost chroma to fit. */
+export const checkGamut = <T>(work: () => T): [T, boolean] => {
+  const before = pulledIn, result = work();
+  return [result, pulledIn !== before];
+};
+
 /** A color outside sRGB gives up chroma and keeps its lightness and hue. */
 export const lchToHex = (L: number, C: number, h: number) => {
   if (!inGamut(lchToLinear(L, C, h))) {
+    pulledIn++;
     let lo = 0;
     for (let i = 0; i < 20; i++) {
       const mid = (lo + C) / 2;
@@ -105,10 +115,10 @@ export const bezier = ([x1, y1, x2, y2]: number[], from = 0, to = 1) => (x: numb
 };
 
 /**
- * The first stop, n colors in between, and the last stop. Only those two stops are guaranteed to be in the result.
- * Lightness moves in equal steps. Chroma and hue follow a monotone cubic (PCHIP) through every middle stop.
+ * The color at t on a path from the first stop (t = 0) to the last (t = 1).
+ * Lightness changes evenly with t. Chroma and hue follow a monotone cubic (PCHIP) through every middle stop.
  */
-export const makeRamp = (stops: string[], n: number, ease = (x: number) => x) => {
+export const rampPath = (stops: string[]) => {
   const lch = stops.map(toLch), grey = (c: Lch) => c.C < 1e-4;
   let total = 0;
   const parts = lch.slice(1).map((b, i) => {
@@ -129,15 +139,20 @@ export const makeRamp = (stops: string[], n: number, ease = (x: number) => x) =>
     const w1 = 2 * parts[k].width + parts[k - 1].width, w2 = parts[k].width + 2 * parts[k - 1].width;
     return (w1 + w2) / (w1 / before + w2 / after);
   };
-  const between = Array.from({ length: n }, (_, i) => {
-    const t = ease((i + 1) / (n + 1)) * total;
+  return (fraction: number) => {
+    const t = fraction * total;
     const k = parts.findLastIndex(part => part.start <= t), { start, width, L, light, from, delta } = parts[k];
     const u = (t - start) / width;
     const smooth = (c: number) => from[c] + delta[c] * (3 - 2 * u) * u * u
       + width * (tangent(k, c) * u * (1 - u) ** 2 - tangent(k + 1, c) * u * u * (1 - u));
     return lchToHex(L + light * u, smooth(0), smooth(1));
-  });
-  return [stops[0], ...between, stops[stops.length - 1]];
+  };
+};
+
+/** The first stop, n colors in between at equal steps of t on rampPath, and the last stop. */
+export const makeRamp = (stops: string[], n: number, ease = (x: number) => x) => {
+  const path = rampPath(stops);
+  return [stops[0], ...Array.from({ length: n }, (_, i) => path(ease((i + 1) / (n + 1)))), stops[stops.length - 1]];
 };
 
 /** The fewest middle stops whose ramp stays close to every given color. */

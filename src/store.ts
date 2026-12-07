@@ -14,7 +14,8 @@ const colorAt = (source: Source, settings: Settings) => {
   return source.type === 'end' ? colors[colors.length - 1] : colors.slice(0, -1)[source.i];
 };
 
-const shaping = ['start', 'end', 'middles', 'count', 'mode', 'points'] as const;
+// Compared by value: a Reset to what is already there must not drop pasted colors.
+const shaping = ['start', 'end', 'middles', 'count', 'points'] as const;
 
 // Remembering the current ramp is a convenience, so a full storage must not stop anyone from changing it.
 const forgiving = createJSONStorage(() => {
@@ -31,6 +32,9 @@ type RampStore = {
   /** Up to two colors compared side by side. They follow changes to the ramp. */
   picks: Pick[];
   turn: number;
+  /** Mark colors that sRGB cannot show. A preference of this browser, not part of the ramp. */
+  markOutside: boolean;
+  setMarkOutside: (mark: boolean) => void;
   update: (patch: Partial<Settings>) => void;
   /** Removes one of the added backgrounds, by its index in moreBgs. */
   removeBackground: (index: number) => void;
@@ -42,10 +46,12 @@ export const useRamp = create<RampStore>()(persist(immer((set, get) => ({
   settings: defaults,
   picks: [],
   turn: 0,
+  markOutside: true,
+  setMarkOutside: mark => set({ markOutside: mark }),
   update: patch => {
     const before = get().settings;
     const settings = { ...before, ...patch };
-    if (!('pasted' in patch) && shaping.some(key => settings[key] !== before[key])) settings.pasted = null;
+    if (!('pasted' in patch) && shaping.some(key => JSON.stringify(settings[key]) !== JSON.stringify(before[key]))) settings.pasted = null;
     set(state => {
       state.settings = settings;
       for (const pick of state.picks) {
@@ -75,8 +81,11 @@ export const useRamp = create<RampStore>()(persist(immer((set, get) => ({
 })), {
   name: 'oklch-color-ramp',
   storage: forgiving,
-  partialize: ({ settings }) => ({ settings }),
-  merge: (stored, now) => ({ ...now, settings: readSettings((stored as Partial<RampStore> | undefined)?.settings) ?? now.settings }),
+  partialize: ({ settings, markOutside }) => ({ settings, markOutside }),
+  merge: (stored, now) => {
+    const { settings, markOutside } = (stored ?? {}) as Partial<RampStore>;
+    return { ...now, settings: readSettings(settings) ?? now.settings, markOutside: typeof markOutside === 'boolean' ? markOutside : now.markOutside };
+  },
 }));
 
 type SavedRamp = { id: string; settings: Settings };
