@@ -14,8 +14,7 @@ test('contrast matches the WCAG and APCA references', () => {
 
 test('hex colors survive a round trip through OKLCH', () => {
   for (const color of ['#ff0000', '#00ff00', '#0000ff', '#123456', '#000000', '#ffffff']) {
-    const { L, C, h } = toLch(color);
-    expect(lchToHex(L, C, h)).toBe(color);
+    expect(lchToHex(toLch(color))).toBe(color);
   }
 });
 
@@ -27,18 +26,20 @@ test('a ramp keeps its ends and moves in equal lightness steps', () => {
 });
 
 test('mix, hue shift and chroma change the color but not its lightness', () => {
-  expect(tint('#123456', '#ff0000', 0)).toBe('#123456');
-  expect(shift('#123456', 0, 1)).toBe('#123456');
-  for (const color of ['#013264', '#0588fe', '#90c1fe']) {
-    for (const changed of [tint(color, '#ff6600', 0.1), shift(color, 40), shift(color, 0, 0.5)]) {
+  const plain = toLch('#123456');
+  expect(tint(plain, toLch('#ff0000'), 0)).toBe(plain);
+  expect(shift(plain, 0, 1)).toBe(plain);
+  for (const hex of ['#013264', '#0588fe', '#90c1fe']) {
+    const color = toLch(hex);
+    for (const changed of [tint(color, toLch('#ff6600'), 0.1), shift(color, 40), shift(color, 0, 0.5)]) {
       expect(changed).not.toBe(color);
-      expect(Math.abs(lightness(changed) - lightness(color))).toBeLessThan(0.003);
+      expect(Math.abs(changed.L - color.L)).toBeLessThan(1e-9);
     }
   }
 });
 
 test('chroma at zero gives a grey of the same lightness', () => {
-  const grey = toLch(shift('#0588fe', 0, 0));
+  const grey = shift(toLch('#0588fe'), 0, 0);
   expect(grey.C).toBeLessThan(1e-4);
   expect(grey.L).toBeCloseTo(toLch('#0588fe').L, 2);
 });

@@ -1,4 +1,4 @@
-import { bezier, checkGamut, findMiddles, parseColor, parseHex, rampPath, shift, tint } from './color';
+import { bezier, findMiddles, formatOklch, inSrgb, lchToHex, parseColor, parseHex, rampPath, shift, tint, toLch, type Lch } from './color';
 
 /** Everything that defines a ramp. Also the format of copied and saved ramps, so renaming a field breaks those. */
 export type Settings = {
@@ -41,7 +41,10 @@ export const easeOf = ({ points: [x1, y1, x2, y2] }: Settings) => (x1 === y1 && 
 /** The ramp before mix, hue shift and chroma, as a color for each place from 0 (start) to count + 1 (end). */
 const baseAt = (s: Settings) => {
   const path = rampPath([s.start, ...s.middles, s.end]), ease = easeOf(s), last = s.count + 1;
-  return (i: number) => s.pasted?.[i] ?? (i === 0 ? s.start : i === last ? s.end : path(ease(i / last)));
+  return (i: number): Lch => {
+    const given = s.pasted?.[i] ?? (i === 0 ? s.start : i === last ? s.end : undefined);
+    return given ? toLch(given) : path(ease(i / last));
+  };
 };
 export const baseOf = (s: Settings) => {
   const at = baseAt(s);
@@ -49,23 +52,27 @@ export const baseOf = (s: Settings) => {
 };
 
 /** Mixes one color of baseOf, then turns its hue by degrees and multiplies its chroma. */
-export const finish = (color: string, degrees: number, chroma: number, s: Settings) =>
-  shift(tint(color, s.mix, s.mixAmount / 100), degrees, chroma);
+export const finish = (color: Lch, degrees: number, chroma: number, s: Settings) =>
+  shift(tint(color, toLch(s.mix), s.mixAmount / 100), degrees, chroma);
 
 const heightOf = (curve: number[]) => bezier(curve.slice(2, 6), curve[1], curve[7]);
 // Both rounded, so a flat curve changes nothing at all. x runs from 0 at the start to 1 at the end.
 export const hueAt = (s: Settings) => { const height = heightOf(s.hue); return (x: number) => Math.round((height(x) - 0.5) * 1800) / 10; };
 export const chromaAt = (s: Settings) => { const height = heightOf(s.chroma); return (x: number) => Math.round(height(x) * 2000) / 1000; };
 
-/** The colors the user sees, start to end, each with whether the settings asked for more chroma than sRGB can show. */
-export const colorsOf = (s: Settings) => {
-  const base = baseAt(s), hue = hueAt(s), chroma = chromaAt(s), last = s.count + 1;
-  return Array.from({ length: last + 1 }, (_, i) => checkGamut(() => finish(base(i), hue(i / last), chroma(i / last), s)));
-};
-export const rampOf = (s: Settings) => colorsOf(s).map(([color]) => color);
+/** A color as shown: its true oklch text, whether sRGB cannot show it, and the hex it falls back to (less chroma when outside). */
+export type Shown = { hex: string; oklch: string; outside: boolean };
+export const shownOf = (c: Lch): Shown => ({ hex: lchToHex(c), oklch: formatOklch(c), outside: !inSrgb(c) });
 
-export const backgroundsOf = (s: Settings, colors: string[]) =>
-  s.bgMode === 'custom' ? [s.bg, s.bg2, ...s.moreBgs] : [colors[0], colors[colors.length - 1]];
+/** The colors the user sees, start to end. */
+export const colorsOf = (s: Settings): Shown[] => {
+  const base = baseAt(s), hue = hueAt(s), chroma = chromaAt(s), last = s.count + 1;
+  return Array.from({ length: last + 1 }, (_, i) => shownOf(finish(base(i), hue(i / last), chroma(i / last), s)));
+};
+export const rampOf = (s: Settings) => colorsOf(s).map(c => c.hex);
+
+export const backgroundsOf = (s: Settings, colors: Shown[]): Shown[] =>
+  s.bgMode === 'custom' ? [s.bg, s.bg2, ...s.moreBgs].map(bg => shownOf(toLch(bg))) : [colors[0], colors[colors.length - 1]];
 
 const isHex = (v: unknown) => typeof v === 'string' && parseHex(v) === v;
 const isColor = (v: unknown) => typeof v === 'string' && parseColor(v) === v;

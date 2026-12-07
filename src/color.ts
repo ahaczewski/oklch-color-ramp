@@ -65,22 +65,12 @@ const lchToLinear = (L: number, C: number, h: number) => {
 
 const inGamut = (rgb: number[]) => rgb.every(v => v > -1e-4 && v < 1.0001);
 
-// Counts the colors lchToHex had to pull into sRGB, so checkGamut can tell whether some work made any.
-let pulledIn = 0;
-
-/** Runs work and also tells whether it asked for a color sRGB cannot show, which then lost chroma to fit. */
-export const checkGamut = <T>(work: () => T): [T, boolean] => {
-  const before = pulledIn, result = work();
-  return [result, pulledIn !== before];
-};
-
 /** Whether the color fits in sRGB, with the tolerance lchToHex uses. */
 export const inSrgb = ({ L, C, h }: Lch) => inGamut(lchToLinear(L, C, h));
 
-/** A color outside sRGB gives up chroma and keeps its lightness and hue. */
-export const lchToHex = (L: number, C: number, h: number) => {
+/** The hex of a color. One outside sRGB gives up chroma and keeps its lightness and hue. */
+export const lchToHex = ({ L, C, h }: Lch) => {
   if (!inGamut(lchToLinear(L, C, h))) {
-    pulledIn++;
     let lo = 0;
     for (let i = 0; i < 20; i++) {
       const mid = (lo + C) / 2;
@@ -176,14 +166,14 @@ export const rampPath = (stops: string[]) => {
     const u = (t - start) / width;
     const smooth = (c: number) => from[c] + delta[c] * (3 - 2 * u) * u * u
       + width * (tangent(k, c) * u * (1 - u) ** 2 - tangent(k + 1, c) * u * u * (1 - u));
-    return lchToHex(L + light * u, smooth(0), smooth(1));
+    return { L: L + light * u, C: smooth(0), h: smooth(1) };
   };
 };
 
 /** The first stop, n colors in between at equal steps of t on rampPath, and the last stop. */
 export const makeRamp = (stops: string[], n: number, ease = (x: number) => x) => {
   const path = rampPath(stops);
-  return [stops[0], ...Array.from({ length: n }, (_, i) => path(ease((i + 1) / (n + 1)))), stops[stops.length - 1]];
+  return [stops[0], ...Array.from({ length: n }, (_, i) => lchToHex(path(ease((i + 1) / (n + 1))))), stops[stops.length - 1]];
 };
 
 /** The fewest middle stops whose ramp stays close to every given color. */
@@ -200,16 +190,14 @@ export const findMiddles = (all: string[]) => {
 };
 
 /** Moves hue and chroma toward mix by amount (0 to 1). Lightness stays, so a ramp keeps its steps. */
-export const tint = (color: string, mix: string, amount: number) => {
+export const tint = (color: Lch, mix: Lch, amount: number): Lch => {
   if (!amount) return color;
-  const from = toLch(color), to = toLch(mix);
-  const [a, b] = [Math.cos, Math.sin].map(axis => from.C * axis(from.h) * (1 - amount) + to.C * axis(to.h) * amount);
-  return lchToHex(from.L, Math.hypot(a, b), Math.atan2(b, a));
+  const [a, b] = [Math.cos, Math.sin].map(axis => color.C * axis(color.h) * (1 - amount) + mix.C * axis(mix.h) * amount);
+  return { L: color.L, C: Math.hypot(a, b), h: Math.atan2(b, a) };
 };
 
 /** Turns the hue by degrees and multiplies the chroma. Lightness stays. */
-export const shift = (color: string, degrees: number, chroma = 1) => {
+export const shift = (color: Lch, degrees: number, chroma = 1): Lch => {
   if (!degrees && chroma === 1) return color;
-  const { L, C, h } = toLch(color);
-  return lchToHex(L, C * chroma, h + (degrees * Math.PI) / 180);
+  return { L: color.L, C: color.C * chroma, h: color.h + (degrees * Math.PI) / 180 };
 };
